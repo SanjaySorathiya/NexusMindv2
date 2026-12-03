@@ -9,7 +9,7 @@ Snapshot of the Express + Prisma + Inngest version, taken before the FastAPI rew
 | Branch | `main` |
 | Uncommitted at snapshot | `.gitignore` deleted, `README.md` modified, untracked `.Notes/`, `DEPLOY.md`, `client/`, `docker-compose.yml`, `package-lock.json`, `server/` |
 
-**Old code backup:** the old `server/` folder is kept by the owner as a zip outside the project. It is not in git and will not be committed. When a task needs the old code (for example recording fixtures or checking exact behaviour), ask the owner for the backup.
+**Old code backup:** the old `server/` folder is kept as `BKP_server_nexusmind_v1.zip` in the project root. It is listed in `.gitignore` and will not be committed. Extract it outside the repo when a task needs the old code (for example recording fixtures or checking exact behaviour).
 
 Use this file as the reference for behaviour that the new backend must keep. The FastAPI plan lives in `docs/TODO.md`.
 
