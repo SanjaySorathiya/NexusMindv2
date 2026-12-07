@@ -223,4 +223,7 @@ __marimo__/
 .streamlit/secrets.toml
 
 # Old Express backend backup (kept locally, never committed)
-BKP_server_nexusmind_v1.zip
+/BKP_server_nexusmind_v1
+
+# Backend tests
+/backend/tests/

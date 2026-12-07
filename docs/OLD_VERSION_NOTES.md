@@ -9,7 +9,7 @@ Snapshot of the Express + Prisma + Inngest version, taken before the FastAPI rew
 | Branch | `main` |
 | Uncommitted at snapshot | `.gitignore` deleted, `README.md` modified, untracked `.Notes/`, `DEPLOY.md`, `client/`, `docker-compose.yml`, `package-lock.json`, `server/` |
 
-**Old code backup:** the old `server/` folder is kept as `BKP_server_nexusmind_v1.zip` in the project root. It is listed in `.gitignore` and will not be committed. Extract it outside the repo when a task needs the old code (for example recording fixtures or checking exact behaviour).
+**Old code backup:** the old `server/` folder is kept as `BKP_server_nexusmind_v1` in the project root. It is listed in `.gitignore` and will not be committed. Extract it outside the repo when a task needs the old code (for example recording fixtures or checking exact behaviour).
 
 Use this file as the reference for behaviour that the new backend must keep. The FastAPI plan lives in `docs/TODO.md`.
 
@@ -469,6 +469,7 @@ Keep the same callback path (`/api/auth/callback/google`) in FastAPI, so the Goo
 | 14 | `RAG_MIN_SCORE` comment notes that a higher value hides all chunks | `aiConfig.ts` | Changing the model needs a re-tune |
 | 15 | `client/AGENTS.md` warns that Next.js 16 differs from older docs | `client/` | Read the bundled docs before changing client code |
 | 16 | **Deleting a source (single or bulk) does not delete its Pinecone vectors.** Only the Postgres rows are removed. Retrieval searches the workspace namespace without checking the source still exists. | `sourceService.ts` (`deleteSourceForWorkspace`), `sourceController.ts` | Deleted source text can still be retrieved and cited in chat. Orphan vectors also stay in Pinecone. Only retry and workspace delete clean up vectors. Fix in the rewrite. |
+| 17 | **Memory create and update return 500 even though the change is saved.** Mem0 returns no record at once, so the code throws. `GET /api/memories/:id` after delete also returns 500, not 404. Seen when recording the contract fixtures. | memory service and controller | The rewrite must return 201, 200 and 404. Do not copy this. |
 
 ---
 
@@ -490,6 +491,8 @@ These are the parts the frontend depends on.
 | Artifact shapes | Section 12 JSON, so the UI renders without change |
 | Memory scope | Learned memories are tagged with the workspace |
 | Auth | Google sign-in, cookie session, same-origin `/api` in production |
+
+Recorded request and response samples for these are in `backend/tests/fixtures/contract/` (see its `README.md`).
 
 ---
 
