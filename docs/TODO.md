@@ -64,13 +64,13 @@ Target roles for this portfolio: AI Engineer, Forward Deployed Engineer. Priorit
 
 ## Phase 0: Preparation and Contract Freeze
 
-- [x] Old `server/` is backed up as `BKP_server_nexusmind_v1.zip` in the project root. It is in `.gitignore` and is never committed.
-- [ ] Record the current API contract (extract the zip outside the repo and run the old server)
-  - [ ] Capture sample request and response bodies for every route
-  - [ ] Record the AI SDK stream for one chat turn as a test fixture
-  - [ ] Export the Prisma schema as the reference data model
-- [ ] Set up the new backend folder (for example `backend/`) beside `client/` and `server/`
-- [ ] Keep `docs/` as the single place for notes. Add decisions to this file, not to new docs.
+- [x] Old `server/` is backed up as `BKP_server_nexusmind_v1` in the project root. It is in `.gitignore` and is never committed.
+- [x] Record the current API contract (captured from the running old server, see `backend/tests/fixtures/contract/README.md`)
+  - [x] Capture sample request and response bodies for every route
+  - [x] Record the AI SDK stream for one chat turn as a test fixture
+  - [x] Export the Prisma schema as the reference data model
+- [x] Set up the new backend folder (`backend/`) beside `client/`
+- [x] Keep `docs/` as the single place for notes. Add decisions to this file, not to new docs.
 
 **Exit criteria:** contract fixtures are saved in the repo.
 
@@ -274,6 +274,7 @@ Target roles for this portfolio: AI Engineer, Forward Deployed Engineer. Priorit
   - [ ] `GET /api/memories/{memoryId}`
   - [ ] `PATCH /api/memories/{memoryId}`
   - [ ] `DELETE /api/memories/{memoryId}`
+  - [ ] Return 201 on create, 200 on update and 404 after delete (the old server returned 500 for these, see `docs/OLD_VERSION_NOTES.md` issue 17)
 
 ### 5.4 Safety and quota
 
@@ -352,7 +353,7 @@ Target roles for this portfolio: AI Engineer, Forward Deployed Engineer. Priorit
 
 ### 7.3 Quality gates
 
-- [ ] Contract tests: FastAPI stream compared with recorded AI SDK stream fixtures
+- [ ] Contract tests: FastAPI stream compared with the recorded AI SDK stream fixture (`backend/tests/fixtures/contract/chat_stream_turn.txt`), and REST responses compared with the other fixtures there
 - [ ] CI job: small eval subset on PRs that change prompts or retrieval
 - [ ] Fail the job on regression thresholds
 - [ ] Prompt versions stored in git or Langfuse
