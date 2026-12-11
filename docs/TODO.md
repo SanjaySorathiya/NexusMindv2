@@ -78,14 +78,14 @@ Target roles for this portfolio: AI Engineer, Forward Deployed Engineer. Priorit
 
 ## Phase 1: Foundation
 
-- [ ] Python project setup
-  - [ ] Use `pyproject.toml` with `uv` or `poetry`
-  - [ ] Pin Python version (3.12+)
-  - [ ] Add linters and formatters (ruff, mypy or pyright)
-- [ ] Configuration
-  - [ ] `pydantic-settings` class for all env vars
-  - [ ] `.env.example` with every key documented
-  - [ ] Separate settings for local, test and production
+- [x] Python project setup
+  - [x] Use `pyproject.toml` with `uv` or `poetry`
+  - [x] Pin Python version (3.12+)
+  - [x] Add linters and formatters (ruff, mypy or pyright)
+- [x] Configuration
+  - [x] `pydantic-settings` class for all env vars
+  - [x] `.env.example` with every key documented
+  - [x] Separate settings for local, test and production
 - [ ] FastAPI app skeleton
   - [ ] App factory function
   - [ ] `lifespan` to create and close shared clients (httpx, Redis, Kafka producer, Pinecone, LLM)
@@ -119,6 +119,36 @@ Target roles for this portfolio: AI Engineer, Forward Deployed Engineer. Priorit
   - [ ] One-command start with a seed demo workspace
 - [ ] CI
   - [ ] GitHub Actions workflow: lint, type check, pytest
+
+### Phase 1 progress notes (updated 2026-12-11)
+
+| Item | Status |
+| --- | --- |
+| Python project setup, Configuration | Done and confirmed |
+| FastAPI app skeleton | Code and tests ready (16 pytest pass, ruff and mypy clean). Waiting for your manual check, so the box stays unticked. |
+| Error handling and the rest | Not started. Next task: Error handling. |
+
+Decisions made in this phase:
+
+- Kafka client: `aiokafka` (async, supports SSL/mTLS).
+- Startup is strict: the app fails fast if `OPENAI_API_KEY`, `PINECONE_API_KEY` or `PORTKEY_API_KEY` is empty, or if Redis or Kafka is down. Tests skip this with a fake resource factory.
+- Seed data: a fixed demo user and workspace (idempotent script), because auth comes in Phase 2.
+- LLM gateway: build fallback in code first, designed so it can move to Portkey config-based fallback later.
+
+LLM fallback, logical order (to build in the LLM gateway task):
+
+1. One factory builds the chat model. Every feature calls it, never `ChatOpenAI` directly.
+2. The factory points the client at the Portkey base URL and adds the Portkey headers.
+3. Model list = `LLM_PRIMARY_MODEL` then `LLM_FALLBACK_MODELS`, in order.
+4. Each model gets `LLM_TIMEOUT_SECONDS` and `LLM_MAX_RETRIES`.
+5. In code mode, LangChain `with_fallbacks()` chains the models. If one fails, the next runs.
+6. The test replaces the models with fakes. The primary is forced to fail, the answer must still return from the next model.
+7. Later switch: set a Portkey config with the same model order, then turn off the in-code chain. Only the factory changes. No feature code changes.
+
+Your side before the Docker task:
+
+- Start Docker Desktop (engine was not running).
+- Fill `backend/.env` with real `OPENAI_API_KEY`, `PINECONE_API_KEY` and `PORTKEY_API_KEY`.
 
 **Exit criteria:** `docker compose up` starts the API and worker with a healthy `/health`, and CI passes on an empty test suite.
 
