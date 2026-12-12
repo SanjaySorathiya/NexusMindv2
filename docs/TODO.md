@@ -1,156 +1,103 @@
-# NexusMind: FastAPI Migration and Upgrade TODO
+# NexusMind v2: TODO
 
-Goal: rebuild the Express + Prisma backend in Python (FastAPI) with the same features and the same API contract, and add the AI engineering upgrades below. The Next.js client stays unchanged.
+Task checklist for the FastAPI rebuild. Each phase has its tasks, how to check them by hand, and an exit checkpoint.
 
-Target roles for this portfolio: AI Engineer, Forward Deployed Engineer. Priority is speed. Build the parity plan first and add each upgrade inside its phase.
+- Decisions, API parity, ports and implementation details: `ENGINEERING_NOTES.md`
+- Old app behaviour: `OLD_VERSION_NOTES.md`
 
-## Locked Decisions
+**Rules**
 
-| Area | Decision |
-| --- | --- |
-| Streaming | Emit the Vercel AI SDK UI message stream protocol |
-| Services | Two services from one Python package: `api` (FastAPI) and `worker` (Kafka consumer) |
-| Background jobs | Kafka (KRaft locally, AWS MSK with mTLS in the cloud). Replaces Inngest. Celery is not used. |
-| Cache and rate limits | Redis |
-| Session | httpOnly cookie session issued by FastAPI |
-| Google sign-in | Authlib (Google OAuth) in FastAPI |
-| Auth API shape | Mimic the Better Auth endpoints the client uses, so `client/lib/auth-client.ts` stays unchanged |
-| RAG tuning | New values: token-based chunks, top-k about 20, keep the best 5 to 8, multi-provider models (not strict parity) |
-| Retrieval | Hybrid search (Pinecone dense plus sparse) and a Jina reranker |
-| Embeddings | OpenAI by default, Jina embeddings as a setting. Index dimension follows the chosen model. |
-| API base | Same `/api/...` routes, via Next.js rewrite (same origin) |
-| Vector DB | Pinecone, one namespace per workspace |
-| Agents | LangGraph only (no Pydantic AI) |
-| LLM | Multi-provider through LangChain, routed by Portkey with fallback models |
-| Guardrails | OpenAI moderation plus NVIDIA NeMo Guardrails, with prompt-injection tests |
-| ORM | SQLAlchemy 2 + Alembic |
-| PDF extraction | pypdf (BSD) |
-| Memory | Mem0 (Python SDK) |
-| Web search | Tavily (opt-in) |
-| Other services | Firecrawl, Cloudinary, OpenAI (Python SDKs) |
-| Connector | Google Drive (one connector) |
-| Observability | OpenTelemetry, Langfuse and Logfire |
-| Evals | Ragas |
-| Security | OWASP Top 10 checklist, SAST and SCA in CI |
-| Privacy | GDPR: delete and export user data |
-| Data | Fresh start (no data migration) |
-| Deploy | Docker Compose (`api`, `worker`, Kafka, Redis, Postgres). AWS guide with MSK and mTLS. |
-| Testing | pytest, GitHub Actions CI |
-| HTTP client | httpx only |
+- Tick a box only after the manual check passes.
+- Pass the exit checkpoint before starting the next phase.
+- No commit or push without approval.
 
-**Out of scope:** fine-tuning (Unsloth, LoRA, QLoRA), MLflow, DVC, Weights & Biases, MySQL, PHP, Elasticsearch.
-
-## Target API Parity (from the current Express routes)
-
-| Group | Endpoints |
-| --- | --- |
-| Health | `GET /`, `GET /health` |
-| User | `GET /api/user/quota` |
-| Workspaces | `GET /`, `POST /`, `GET /:workspaceId`, `PATCH /:workspaceId`, `DELETE /:workspaceId` |
-| Sources | `GET /`, `POST /bulk-delete`, `POST /text-markdown`, `POST /pdf`, `POST /website`, `POST /youtube`, `POST /:sourceId/retry`, `GET /:sourceId`, `DELETE /:sourceId` |
-| Conversations | `GET /`, `POST /`, `POST /messages` (stream), `GET /:conversationId/messages`, `DELETE /:conversationId` |
-| Artifacts | `GET /`, `POST /`, `GET /:artifactId`, `DELETE /:artifactId` |
-| Memory | `GET /`, `GET /search`, `POST /`, `GET /:memoryId`, `PATCH /:memoryId`, `DELETE /:memoryId` |
-| Auth (Better Auth shape) | `GET /api/auth/get-session`, `POST /api/auth/sign-in/social`, `GET /api/auth/callback/google`, `POST /api/auth/sign-out` |
-
-**New endpoints (additions, not in the old app):**
-
-| Group | Endpoints |
-| --- | --- |
-| Google Drive source | `POST /api/workspaces/:workspaceId/sources/google-drive` |
-| GDPR | `GET /api/user/export`, `DELETE /api/user` |
+**Current status:** Phase 1 coded. Waiting on: Docker manual check, first GitHub CI run.
 
 ---
 
 ## Phase 0: Preparation and Contract Freeze
 
-- [x] Old `server/` is backed up as `BKP_server_nexusmind_v1` in the project root. It is in `.gitignore` and is never committed.
-- [x] Record the current API contract (captured from the running old server, see `backend/tests/fixtures/contract/README.md`)
-  - [x] Capture sample request and response bodies for every route
-  - [x] Record the AI SDK stream for one chat turn as a test fixture
-  - [x] Export the Prisma schema as the reference data model
-- [x] Set up the new backend folder (`backend/`) beside `client/`
-- [x] Keep `docs/` as the single place for notes. Add decisions to this file, not to new docs.
+- [x] Back up the old `server/` as `BKP_server_nexusmind_v1` (in `.gitignore`, never committed)
+- [x] Record the current API contract
+  - [x] Sample request and response bodies for every route
+  - [x] AI SDK stream for one chat turn as a fixture
+  - [x] Prisma schema as the reference data model
+- [x] Set up `backend/` beside `client/`
+- [x] Keep `docs/` as the single place for notes
 
-**Exit criteria:** contract fixtures are saved in the repo.
+**Manual check**
+
+- `backend/tests/fixtures/contract/` holds the fixtures and a `README.md`.
+
+**Exit checkpoint:** [x] contract fixtures are saved in the repo.
 
 ---
 
 ## Phase 1: Foundation
 
 - [x] Python project setup
-  - [x] Use `pyproject.toml` with `uv` or `poetry`
-  - [x] Pin Python version (3.12+)
-  - [x] Add linters and formatters (ruff, mypy or pyright)
+  - [x] `pyproject.toml` with `uv`
+  - [x] Python pinned to 3.12
+  - [x] ruff and mypy
 - [x] Configuration
   - [x] `pydantic-settings` class for all env vars
   - [x] `.env.example` with every key documented
   - [x] Separate settings for local, test and production
-- [ ] FastAPI app skeleton
-  - [ ] App factory function
-  - [ ] `lifespan` to create and close shared clients (httpx, Redis, Kafka producer, Pinecone, LLM)
-  - [ ] `APIRouter` per feature module
-  - [ ] CORS middleware, request ID middleware, GZip middleware
-  - [ ] Health routes (`/`, `/health`)
-- [ ] Error handling
-  - [ ] One error response shape (matching the current frontend expectations)
-  - [ ] Exception handlers for `HTTPException`, validation errors and unhandled errors
-  - [ ] Error mapping for Pydantic validation errors (same format as `zod-error.ts`)
-- [ ] Database
-  - [ ] SQLAlchemy 2 async engine and session factory
-  - [ ] Port the Prisma schema to SQLAlchemy models
-  - [ ] Alembic setup and initial migration
-  - [ ] `get_db` dependency using `Annotated[AsyncSession, Depends(get_db)]`
-- [ ] LLM gateway (Portkey)
-  - [ ] One LLM client factory that every feature uses
-  - [ ] Fallback model config (primary model fails, use the next one)
-  - [ ] Timeouts and retries
-  - [ ] Test: a forced primary failure falls back and the answer still returns
-- [ ] Redis cache
-  - [ ] Cache wrapper with key, TTL and a version prefix
-  - [ ] Cache for repeat LLM queries (used in Phase 5 and 6)
-- [ ] Service layout
-  - [ ] One Python package, two entry points: `api` and `worker`
-  - [ ] Shared models, settings and clients live in the package
+- [x] FastAPI app skeleton
+  - [x] App factory function
+  - [x] `lifespan` creates and closes shared clients (httpx, Redis, Kafka producer, Pinecone, LLM, database)
+  - [x] `APIRouter` per feature module
+  - [x] CORS, request ID and GZip middleware
+  - [x] Health routes (`/`, `/health`)
+- [x] Error handling
+  - [x] One error response shape
+  - [x] Handlers for `HTTPException`, validation errors and unhandled errors
+  - [x] Validation errors in the `zod-error.ts` format
+- [x] Database
+  - [x] SQLAlchemy 2 async engine and session factory
+  - [x] Prisma schema ported to SQLAlchemy models
+  - [x] Alembic setup and initial migration
+  - [x] `get_db` dependency
+- [x] LLM gateway (LiteLLM Router)
+  - [x] One chat model factory for every feature
+  - [x] Fallback model config
+  - [x] Timeouts and retries
+  - [x] Test: forced primary failure falls back
+- [x] Redis cache
+  - [x] Cache wrapper with key, TTL and version prefix
+  - [x] Key builder for repeat LLM queries
+- [x] Service layout
+  - [x] One package, two entry points: `api` and `worker`
+  - [x] Shared models, settings and clients in the package
 - [ ] Docker
-  - [ ] Dockerfile for the package (multi-stage, non-root user), one image for `api` and `worker`
+  - [ ] Multi-stage Dockerfile, non-root user, one image for `api` and `worker`
   - [ ] `docker-compose.yml`: `api`, `worker`, Kafka (KRaft), Redis, Postgres
   - [ ] Healthchecks for each service
   - [ ] One-command start with a seed demo workspace
 - [ ] CI
-  - [ ] GitHub Actions workflow: lint, type check, pytest
+  - [ ] GitHub Actions: lint, type check, pytest
+  - [ ] Dependency audit (`pip-audit`) and `uv sync --frozen`
 
-### Phase 1 progress notes (updated 2026-12-11)
+**Manual check** (run from `backend/`)
 
-| Item | Status |
-| --- | --- |
-| Python project setup, Configuration | Done and confirmed |
-| FastAPI app skeleton | Code and tests ready (16 pytest pass, ruff and mypy clean). Waiting for your manual check, so the box stays unticked. |
-| Error handling and the rest | Not started. Next task: Error handling. |
+| Task | Command | Expect |
+| --- | --- | --- |
+| Code quality | `uv run ruff check .` / `uv run ruff format --check .` / `uv run mypy` | All clean |
+| Tests | `uv run pytest -q` | `87 passed` |
+| Stack start | `docker compose up --build --wait` | 5 services healthy, `migrate` exited 0 |
+| Health | `curl -i localhost:8081/health` | 200, `{"status":"ok"}`, `x-request-id` header |
+| Errors | `curl -i localhost:8081/nope` | 404, `{"error":"Not Found"}` |
+| Database | `docker compose exec postgres psql -U nexusmind -c "select id, title from workspace;"` | `demo-workspace` row |
+| Migration | `docker compose run --rm --no-deps migrate alembic check` | `No new upgrade operations detected.` |
+| Worker | `docker compose ps` | `worker` is `healthy` |
+| LLM (optional, real keys) | `uv run python -c "from nexusmind.core.config import get_settings; from nexusmind.llm import build_router, create_chat_model; print(create_chat_model(build_router(get_settings())).invoke('Say hi').content)"` | A short reply |
+| Stop | `docker compose down` (add `-v` to delete data) | All removed |
+| CI | Push the branch, open the Actions tab | `checks`, `audit`, `docker` jobs green |
 
-Decisions made in this phase:
+**Exit checkpoint**
 
-- Kafka client: `aiokafka` (async, supports SSL/mTLS).
-- Startup is strict: the app fails fast if `OPENAI_API_KEY`, `PINECONE_API_KEY` or `PORTKEY_API_KEY` is empty, or if Redis or Kafka is down. Tests skip this with a fake resource factory.
-- Seed data: a fixed demo user and workspace (idempotent script), because auth comes in Phase 2.
-- LLM gateway: build fallback in code first, designed so it can move to Portkey config-based fallback later.
-
-LLM fallback, logical order (to build in the LLM gateway task):
-
-1. One factory builds the chat model. Every feature calls it, never `ChatOpenAI` directly.
-2. The factory points the client at the Portkey base URL and adds the Portkey headers.
-3. Model list = `LLM_PRIMARY_MODEL` then `LLM_FALLBACK_MODELS`, in order.
-4. Each model gets `LLM_TIMEOUT_SECONDS` and `LLM_MAX_RETRIES`.
-5. In code mode, LangChain `with_fallbacks()` chains the models. If one fails, the next runs.
-6. The test replaces the models with fakes. The primary is forced to fail, the answer must still return from the next model.
-7. Later switch: set a Portkey config with the same model order, then turn off the in-code chain. Only the factory changes. No feature code changes.
-
-Your side before the Docker task:
-
-- Start Docker Desktop (engine was not running).
-- Fill `backend/.env` with real `OPENAI_API_KEY`, `PINECONE_API_KEY` and `PORTKEY_API_KEY`.
-
-**Exit criteria:** `docker compose up` starts the API and worker with a healthy `/health`, and CI passes on an empty test suite.
+- [ ] `docker compose up` starts the API and worker with a healthy `/health`
+- [ ] CI passes on GitHub
 
 ---
 
@@ -181,7 +128,7 @@ Your side before the Docker task:
   - [ ] Auth flow with a mocked Google provider
   - [ ] Access denied for another user's workspace
 
-**Exit criteria:** the Next.js login works against the FastAPI backend without client code changes.
+**Exit checkpoint:** [ ] the Next.js login works against the FastAPI backend without client code changes.
 
 ---
 
@@ -196,7 +143,7 @@ Your side before the Docker task:
   - [ ] `DELETE /api/workspaces/{workspace_id}` (also delete its Pinecone namespace)
 - [ ] Tests for each endpoint, including ownership checks
 
-**Exit criteria:** workspace endpoints match the fixtures from Phase 0.
+**Exit checkpoint:** [ ] workspace endpoints match the fixtures from Phase 0.
 
 ---
 
@@ -266,7 +213,7 @@ Your side before the Docker task:
 - [ ] Checkpointer with `langgraph-checkpoint-postgres`
 - [ ] Failure path that marks the source as failed and keeps the error
 
-**Exit criteria:** uploading a PDF, website, YouTube link, Drive file or text source produces indexed chunks through Kafka, and a failed job can be retried.
+**Exit checkpoint:** [ ] uploading a PDF, website, YouTube link, Drive file or text source produces indexed chunks through Kafka, and a failed job can be retried.
 
 ---
 
@@ -336,7 +283,7 @@ Your side before the Docker task:
   - [ ] The stream reports the pending approval, the user approves or rejects, the graph resumes
   - [ ] Test: reject path and approve path
 
-**Exit criteria:** `useChat` in the Next.js client streams answers with citations, and memory, quota, guardrails and approval work.
+**Exit checkpoint:** [ ] `useChat` in the Next.js client streams answers with citations, and memory, quota, guardrails and approval work.
 
 ---
 
@@ -358,7 +305,7 @@ Your side before the Docker task:
 - [ ] Redis cache keyed by type and source versions
 - [ ] Artifact status events (same as `artifactEvents.ts`)
 
-**Exit criteria:** all six artifact types generate through Kafka and render in the existing UI.
+**Exit checkpoint:** [ ] all six artifact types generate through Kafka and render in the existing UI.
 
 ---
 
@@ -388,7 +335,7 @@ Your side before the Docker task:
 - [ ] Fail the job on regression thresholds
 - [ ] Prompt versions stored in git or Langfuse
 
-**Exit criteria:** a PR that lowers answer quality fails CI.
+**Exit checkpoint:** [ ] a PR that lowers answer quality fails CI.
 
 ---
 
@@ -417,14 +364,14 @@ Your side before the Docker task:
   - [ ] Test: after delete, no data for the user remains in any store
   - [ ] No secrets or full prompts in logs
 
-**Exit criteria:** the client works with no code change, except the rewrite config, and security and privacy checks pass.
+**Exit checkpoint:** [ ] the client works with no code change, except the rewrite config, and security and privacy checks pass.
 
 ---
 
 ## Phase 9: Deployment and Cutover
 
 - [ ] Production Docker Compose profile (`api`, `worker`, Kafka, Redis, Postgres)
-- [ ] Database migration step on startup (`alembic upgrade head`)
+- [ ] Database migration step on startup (`alembic upgrade head`). Local compose already has it (`migrate` service).
 - [ ] AWS deploy guide (in `DEPLOY.md`)
   - [ ] Services: ECS or EC2 for `api` and `worker`, RDS Postgres, ElastiCache Redis, MSK for Kafka
   - [ ] MSK with mTLS (client certificates, topic ACLs)
@@ -443,7 +390,7 @@ Your side before the Docker task:
   - [ ] Restore the links in `client/README.md` (back link to `../README.md`, deployment links to `../DEPLOY.md`)
   - [ ] `docs/TODO.md` (mark all done)
 
-**Exit criteria:** production runs on FastAPI and the old server is removed after the rollback window.
+**Exit checkpoint:** [ ] production runs on FastAPI and the old server is removed after the rollback window.
 
 ---
 
@@ -455,7 +402,7 @@ Your side before the Docker task:
 - [ ] Remove unused env keys from docs and `.env.example`
 - [ ] Final review of logs, dependencies and licences
 
-**Exit criteria:** the repo has one backend, and no dead code or unused secrets.
+**Exit checkpoint:** [ ] the repo has one backend, and no dead code or unused secrets.
 
 ---
 

@@ -4,7 +4,9 @@ Pick the environment with `APP_ENV` (`local`, `test`, `production`).
 Use `get_settings()` everywhere. Do not read `os.environ` directly.
 """
 
+import tempfile
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal, Self
 
 from pydantic import Field, SecretStr, model_validator
@@ -27,6 +29,8 @@ class Settings(BaseSettings):
 
     # --- App ---
     app_env: AppEnv = "local"
+    # Use 0.0.0.0 inside Docker so the port is reachable from outside the container.
+    host: str = "127.0.0.1"
     port: int = 8080
     log_level: str = "INFO"
     client_url: str = "http://localhost:3000"
@@ -41,14 +45,13 @@ class Settings(BaseSettings):
     google_client_id: str = ""
     google_client_secret: SecretStr = SecretStr("")
 
-    # --- LLM gateway (Portkey) ---
-    portkey_api_key: SecretStr = SecretStr("")
-    portkey_base_url: str = "https://api.portkey.ai/v1"
+    # --- LLM gateway (LiteLLM Router, in-process) ---
     llm_primary_model: str = "gpt-4o-mini"
-    llm_fallback_models: list[str] = Field(default_factory=lambda: ["gpt-4.1-mini"])
+    llm_fallback_models: list[str] = Field(default_factory=lambda: ["anthropic/claude-haiku-5-5"])
     llm_timeout_seconds: float = 60.0
     llm_max_retries: int = 2
     openai_api_key: SecretStr = SecretStr("")
+    anthropic_api_key: SecretStr = SecretStr("")
 
     # --- Embeddings and retrieval ---
     embedding_provider: Literal["openai", "jina"] = "openai"
@@ -86,6 +89,11 @@ class Settings(BaseSettings):
     logfire_token: SecretStr = SecretStr("")
     otel_exporter_otlp_endpoint: str = ""
 
+    # --- Worker ---
+    # The worker touches this file every few seconds. Docker checks that it is fresh.
+    worker_heartbeat_file: str = str(Path(tempfile.gettempdir()) / "nexusmind-worker.heartbeat")
+    worker_heartbeat_seconds: float = 5.0
+
     # --- Limits ---
     token_quota_per_user: int = 50000
 
@@ -94,7 +102,6 @@ class Settings(BaseSettings):
         required = {
             "OPENAI_API_KEY": self.openai_api_key,
             "PINECONE_API_KEY": self.pinecone_api_key,
-            "PORTKEY_API_KEY": self.portkey_api_key,
         }
         missing = [name for name, value in required.items() if not value.get_secret_value()]
         if missing:
