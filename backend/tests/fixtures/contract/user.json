@@ -1,0 +1,57 @@
+[
+  {
+    "name": "quota",
+    "request": {
+      "method": "GET",
+      "path": "/api/user/quota",
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "usage": 11414,
+        "limit": 50000,
+        "isExhausted": false
+      }
+    }
+  },
+  {
+    "name": "quota unauthorized",
+    "request": {
+      "method": "GET",
+      "path": "/api/user/quota",
+      "body": null
+    },
+    "response": {
+      "status": 401,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "error": "Unauthorized"
+      }
+    }
+  },
+  {
+    "name": "quota after run",
+    "request": {
+      "method": "GET",
+      "path": "/api/user/quota",
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "usage": 11712,
+        "limit": 50000,
+        "isExhausted": false
+      }
+    }
+  }
+]

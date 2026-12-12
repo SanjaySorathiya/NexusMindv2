@@ -1,0 +1,193 @@
+# NexusMind v2: Engineering Notes
+
+Reference details for the FastAPI rebuild. The task checklist lives in `TODO.md`. Old app behaviour lives in `OLD_VERSION_NOTES.md`.
+
+Last updated: 2026-12-12 (end of Phase 1).
+
+---
+
+## 1. Goal
+
+Rebuild the Express + Prisma backend in Python (FastAPI) with the same features and the same API contract, and add AI engineering upgrades. The Next.js client stays unchanged.
+
+Target roles: AI Engineer, Forward Deployed Engineer. Priority is speed: build parity first, add each upgrade inside its phase.
+
+---
+
+## 2. Locked Decisions
+
+| Area | Decision |
+| --- | --- |
+| Streaming | Emit the Vercel AI SDK UI message stream protocol |
+| Services | Two services from one Python package: `api` (FastAPI) and `worker` (Kafka consumer) |
+| Background jobs | Kafka (KRaft locally, AWS MSK with mTLS in the cloud). Replaces Inngest. Celery is not used. |
+| Kafka client | `aiokafka` (async, supports SSL and mTLS) |
+| Cache and rate limits | Redis |
+| Session | httpOnly cookie session issued by FastAPI |
+| Google sign-in | Authlib (Google OAuth) in FastAPI |
+| Auth API shape | Mimic the Better Auth endpoints the client uses, so `client/lib/auth-client.ts` stays unchanged |
+| RAG tuning | Token-based chunks, top-k about 20, keep the best 5 to 8, multi-provider models (not strict parity) |
+| Retrieval | Hybrid search (Pinecone dense plus sparse) and a Jina reranker |
+| Embeddings | OpenAI by default, Jina embeddings as a setting. Index dimension follows the chosen model. |
+| API base | Same `/api/...` routes, via Next.js rewrite (same origin) |
+| Vector DB | Pinecone, one namespace per workspace |
+| Agents | LangGraph only (no Pydantic AI) |
+| LLM | Multi-provider through LangChain, routed by the LiteLLM SDK Router (in-process) with fallback models. Replaces Portkey. |
+| Guardrails | OpenAI moderation plus NVIDIA NeMo Guardrails, with prompt-injection tests |
+| ORM | SQLAlchemy 2 + Alembic |
+| PDF extraction | pypdf (BSD) |
+| Memory | Mem0 (Python SDK) |
+| Web search | Tavily (opt-in) |
+| Other services | Firecrawl, Cloudinary, OpenAI (Python SDKs) |
+| Connector | Google Drive (one connector) |
+| Observability | OpenTelemetry, Langfuse and Logfire |
+| Evals | Ragas |
+| Security | OWASP Top 10 checklist, SAST and SCA in CI |
+| Privacy | GDPR: delete and export user data |
+| Data | Fresh start (no data migration) |
+| Deploy | Docker Compose (`api`, `worker`, Kafka, Redis, Postgres). AWS guide with MSK and mTLS. |
+| Testing | pytest, GitHub Actions CI |
+| HTTP client | httpx only |
+
+**Out of scope:** fine-tuning (Unsloth, LoRA, QLoRA), MLflow, DVC, Weights & Biases, MySQL, PHP, Elasticsearch.
+
+---
+
+## 3. Target API Parity (from the old Express routes)
+
+| Group | Endpoints |
+| --- | --- |
+| Health | `GET /`, `GET /health` |
+| User | `GET /api/user/quota` |
+| Workspaces | `GET /`, `POST /`, `GET /:workspaceId`, `PATCH /:workspaceId`, `DELETE /:workspaceId` |
+| Sources | `GET /`, `POST /bulk-delete`, `POST /text-markdown`, `POST /pdf`, `POST /website`, `POST /youtube`, `POST /:sourceId/retry`, `GET /:sourceId`, `DELETE /:sourceId` |
+| Conversations | `GET /`, `POST /`, `POST /messages` (stream), `GET /:conversationId/messages`, `DELETE /:conversationId` |
+| Artifacts | `GET /`, `POST /`, `GET /:artifactId`, `DELETE /:artifactId` |
+| Memory | `GET /`, `GET /search`, `POST /`, `GET /:memoryId`, `PATCH /:memoryId`, `DELETE /:memoryId` |
+| Auth (Better Auth shape) | `GET /api/auth/get-session`, `POST /api/auth/sign-in/social`, `GET /api/auth/callback/google`, `POST /api/auth/sign-out` |
+
+New endpoints (not in the old app):
+
+| Group | Endpoints |
+| --- | --- |
+| Google Drive source | `POST /api/workspaces/:workspaceId/sources/google-drive` |
+| GDPR | `GET /api/user/export`, `DELETE /api/user` |
+
+Contract fixtures: `backend/tests/fixtures/contract/` (see its `README.md`).
+
+---
+
+## 4. Local Environment
+
+Old and new versions run side by side.
+
+| Item | Old (v1) | New (v2) |
+| --- | --- | --- |
+| API port | 8080 | 8081 |
+| Postgres | container `nexusmind-postgres`, port 5435 | compose service `postgres`, port 5436 |
+| Redis | none | port 6380 |
+| Kafka | none | port 9092 (inside compose: `kafka:19092`) |
+| Pinecone index | `nexusmind` | `nexusmindv2` |
+| Docker project | none | `nexusmindv2` |
+
+- Start the whole v2 stack from `backend/`: `docker compose up --build --wait`.
+- `backend/.env` needs real `OPENAI_API_KEY` and `PINECONE_API_KEY`. `ANTHROPIC_API_KEY` is optional (fallback model).
+- Inside compose, the service addresses override the values in `.env`.
+
+---
+
+## 5. Phase 1 Implementation Notes
+
+### 5.1 Project and configuration
+
+- `uv`, Python 3.12, ruff (lint and format), mypy strict.
+- One `Settings` class (`core/config.py`) with `LocalSettings`, `TestSettings`, `ProductionSettings`, picked by `APP_ENV`. `ProductionSettings` refuses unsafe defaults.
+- Strict startup: the app fails fast if `OPENAI_API_KEY` or `PINECONE_API_KEY` is empty, or if Postgres, Redis or Kafka is down. Tests skip this with a fake resource factory.
+
+### 5.2 FastAPI skeleton and errors
+
+- App factory `create_app(settings, resource_factory)`. `lifespan` opens and closes the shared clients (`AppResources`).
+- Middleware: request ID (outermost), CORS (exposes `X-Conversation-Id` and `X-Request-ID`), GZip.
+- One error shape: `{ "error": message, "details"?: ... }`. Validation errors give 400 with field errors grouped like zod `flattenError().fieldErrors`.
+- Known gaps: message wording differs from zod (shape matches). 500 responses have no `X-Request-ID` header (revisit in Phase 7).
+
+### 5.3 Database
+
+- Files: `db/base.py`, `db/models.py`, `db/session.py`, `db/seed.py`, `api/deps.py`, `alembic.ini`, `migrations/`.
+- Table names stay as in Prisma (`user`, `session`, `source_chunk`, ...). Columns are snake_case. IDs are UUID strings made in Python. Times are timezone-aware.
+- `GOOGLE_DRIVE` is in the source type enum already, so Phase 4 needs no enum change.
+- The Prisma `Verification` table is not ported (Better Auth email flows only). Phase 2 can add a table if Authlib needs one.
+- Prisma default model typo `gpt-40-mini` is fixed to `gpt-4o-mini`.
+- `get_db`: one session per request, no auto-commit. Routes call `await db.commit()`. Uncommitted work is rolled back.
+- Relationships use `lazy="raise"`: load them on purpose with `selectinload`.
+- Tests use in-memory SQLite (`aiosqlite`). The migration is also checked offline against the Postgres dialect. `alembic check` is clean on a real Postgres.
+- Seed: fixed demo user `demo-user` and workspace `demo-workspace`, idempotent.
+
+### 5.4 LLM gateway
+
+- Files: `llm/gateway.py`, `llm/__init__.py`.
+- Chain: primary `gpt-4o-mini`, fallback `anthropic/claude-haiku-5-5` (second provider). A model whose provider has no key is skipped with a warning. No usable model means startup fails.
+- `build_router(settings, overrides)` builds the LiteLLM Router. `create_chat_model(router)` returns `ChatLiteLLMRouter`. Stored in `AppResources.llm_router`.
+- Fallback format: `fallbacks=[{primary: [fallback, ...]}]`. `LLM_MAX_RETRIES` run on the same model first, then the next model runs. `LLM_TIMEOUT_SECONDS` per call.
+- Tests use `mock_response="litellm.InternalServerError"` (no network). They prove the fallback answers and that an error is raised when all models fail.
+- Later option: a LiteLLM proxy container with the same model order. Only the factory changes.
+
+LiteLLM security rules (checked 2026-12-12):
+
+- Exact pins: `litellm==1.111.1`, `langchain-litellm==0.12.0`.
+- Never use `litellm` 1.82.7 or 1.82.8 (malicious releases, PyPI supply chain attack, 24 March 2026).
+- Install from the lockfile only (`uv sync --frozen`) in CI and Docker.
+- Bump rule: read the changelog, wait about 2 weeks after a release, run tests, then bump.
+- Keep LiteLLM only inside the factory. If trust drops, swap it for LangChain `with_fallbacks()` over native provider classes.
+
+LiteLLM gotchas found:
+
+- Importing `litellm` loads `.env` into `os.environ` (DEV mode). Fixed with `LITELLM_MODE=PRODUCTION`.
+- It downloads a model price list from GitHub at startup. Fixed with `LITELLM_LOCAL_MODEL_COST_MAP=True`.
+- Both are set in `llm/__init__.py` and `tests/conftest.py`, before litellm is imported.
+- `Router.model_list` is deprecated. Use `router.registry().all()`.
+- Very noisy at DEBUG. `configure_logging` keeps LiteLLM at WARNING.
+
+### 5.5 Redis cache
+
+- Files: `cache/redis_cache.py`, `cache/__init__.py`.
+- Key: `nexusmind:<CACHE_VERSION>:<namespace>:<parts>`. Values are JSON. Every value has a TTL.
+- Methods: `get`, `set`, `delete`, `get_or_set` (returns `(value, hit)`). `None` is never cached.
+- Fail-open: a Redis error is logged. A read is a miss, a write is skipped.
+- `llm_cache_key(...)`: workspace, source version, model and a hash of the question (no question text in the key). Used in Phase 5 and 6. The source version must change whenever a source changes.
+- Tests use `fakeredis`.
+
+### 5.6 Service layout
+
+- One package `nexusmind`, two commands: `nexusmind-api` (uvicorn, app factory) and `nexusmind-worker`. Both use the same settings and `open_resources`.
+- Settings: `HOST` (default `127.0.0.1`, `0.0.0.0` in Docker), `WORKER_HEARTBEAT_FILE`, `WORKER_HEARTBEAT_SECONDS`.
+- The worker is a skeleton: it touches a heartbeat file and stops cleanly on Ctrl+C or SIGTERM. Phase 4 adds the Kafka consumers and the stale-job reaper.
+- Worker healthcheck: `python -m nexusmind.worker.healthcheck` (exit 0 if the heartbeat is fresh).
+
+### 5.7 Docker
+
+- Files: `backend/Dockerfile`, `backend/docker-compose.yml`, `backend/.dockerignore`.
+- Dockerfile: two stages, uv `0.9`, `uv sync --frozen --no-dev --no-editable`, non-root user `app` (uid 10001). `.env` is excluded from the image.
+- One-shot `migrate` service: `alembic upgrade head`, then the seed. `api` and `worker` wait for it.
+- Healthchecks: postgres `pg_isready`, redis `ping`, kafka broker API check, api `/health`, worker heartbeat.
+- Kafka: single node KRaft (`apache/kafka:4.0.0`), internal and host listeners.
+- Image size: 907 MB on disk, about 198 MB compressed. `.venv` is 538 MB, LiteLLM alone 212 MB. Decision: do not shrink now (low gain, real risk).
+
+### 5.8 CI
+
+- File: `.github/workflows/backend-ci.yml`. Jobs: `checks` (uv sync --frozen, ruff, format check, mypy, pytest), `audit` (pip-audit on locked production dependencies), `docker` (compose config check, image build, not pushed).
+- Runs on push to `main`, pull requests, weekly (Monday) and by hand.
+- Safety: read-only token, checkout keeps no credentials, actions pinned to full commit SHAs (checkout v7.0.1, setup-uv v10.4.2).
+- SAST (CodeQL or Semgrep) and image scanning come in Phase 8.
+
+---
+
+## 6. Open Risks and Known Gaps
+
+| Item | Status | Action |
+| --- | --- | --- |
+| `orjson 3.13.0` advisories PYSEC-2026-4403 to 4406 | No fixed release exists. Comes from `pinecone`. Ignored by ID in the CI audit. | Remove the ignores and bump the lock when orjson is fixed. Check before Phase 4 sends user text to Pinecone. |
+| CI on Linux | Checks ran on Windows only | First GitHub run proves it |
+| 500 responses lack `X-Request-ID` | Known | Phase 7 |
+| Error message wording differs from zod | Shape matches | Accept, or align in Phase 8 contract tests |
+| Image size 907 MB | Accepted | Optional later: remove `litellm/proxy` (about 70 MB), CI build cache, Trivy scan |

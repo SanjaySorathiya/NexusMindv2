@@ -1,0 +1,812 @@
+[
+  {
+    "name": "list existing workspace (truncated in file)",
+    "request": {
+      "method": "GET",
+      "path": "/api/workspaces/4264261f-eb60-453a-869b-85a69dffbd13/sources",
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": [
+        {
+          "id": "cmwm2flio000dwgihmivikbhj",
+          "workspaceId": "4264261f-eb60-453a-869b-85a69dffbd13",
+          "type": "YOUTUBE",
+          "title": "Route 53 Under a Minute",
+          "content": "When you type a website name, how does your browser find the right server? This is part 12 of AWS made easy. Route 53 is…[truncated for fixture]",
+          "url": "https://www.youtube.com/shorts/4vCxFEpG-k0",
+          "status": "READY",
+          "metadata": {
+            "videoId": "4vCxFEpG-k0",
+            "indexedAt": "2026-11-18T11:56:30.744Z",
+            "chunkCount": 1
+          },
+          "createdAt": "2026-11-18T11:56:27.696Z",
+          "updatedAt": "2026-11-18T11:56:30.744Z"
+        },
+        {
+          "id": "cmwm2a1ru0008wgihqjksqwn6",
+          "workspaceId": "4264261f-eb60-453a-869b-85a69dffbd13",
+          "type": "YOUTUBE",
+          "title": "youtube route53 intro",
+          "content": "نظام أسماء المجالات، أو الـ DNS، هو أساسًا سجل الهاتف للإنترنت. فهو يترجم الأسماء البشرية القابلة للقراءة مثل www.exampl…[truncated for fixture]",
+          "url": "https://www.youtube.com/watch?v=RGWgfhZByAI",
+          "status": "READY",
+          "metadata": {
+            "videoId": "RGWgfhZByAI",
+            "indexedAt": "2026-11-18T11:52:13.824Z",
+            "chunkCount": 2
+          },
+          "createdAt": "2026-11-18T11:52:08.826Z",
+          "updatedAt": "2026-11-18T11:52:13.824Z"
+        },
+        {
+          "id": "cmwm17d3h0000wgih3eetcvfc",
+          "workspaceId": "4264261f-eb60-453a-869b-85a69dffbd13",
+          "type": "PDF",
+          "title": "<owner-name>_CV_16",
+          "content": "<owner-name> Senior Software Engineer\n<email> <phone>\n<profile-link> <location>\nSkills…[truncated for fixture]",
+          "url": null,
+          "status": "READY",
+          "metadata": {
+            "pages": [
+              "<owner-name> Senior Software Engineer\n<email> <phone>\n<profile-link> <location>\nSkills…[truncated for fixture]",
+              "Languages\nEnglish\nRead, Write and Speak\nHindi\nRead, Write and Speak\nGujarati\nNative\nInterests\nDeep Tech & AI\nFinance\nEco…[truncated for fixture]"
+            ],
+            "fileUrl": "https://res.cloudinary.com/<cloud>/raw/upload/<path>/fixture.pdf",
+            "fileName": "<owner-name>_CV_16.pdf",
+            "fileSize": 419554,
+            "publicId": "nexusmind_local/pdfs/larouwhhn5ie1y5owyex.pdf",
+            "indexedAt": "2026-11-18T11:22:08.889Z",
+            "pageCount": 2,
+            "chunkCount": 5,
+            "resourceType": "raw"
+          },
+          "createdAt": "2026-11-18T11:22:03.917Z",
+          "updatedAt": "2026-11-18T11:22:08.892Z"
+        }
+      ]
+    }
+  },
+  {
+    "name": "list bad type filter",
+    "request": {
+      "method": "GET",
+      "path": "/api/workspaces/6c5344ae-7b89-4dd8-ad71-51997a8c2317/sources?type=BAD",
+      "body": null
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "error": "Invalid query parameters",
+        "details": {
+          "type": [
+            "Invalid option: expected one of \"PDF\"|\"WEBSITE\"|\"YOUTUBE\"|\"TEXT\"|\"MARKDOWN\""
+          ]
+        }
+      }
+    }
+  },
+  {
+    "name": "text validation error",
+    "request": {
+      "method": "POST",
+      "path": "/api/workspaces/6c5344ae-7b89-4dd8-ad71-51997a8c2317/sources/text-markdown",
+      "body": {
+        "type": "TEXT"
+      }
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "error": "Validation failed",
+        "details": {
+          "title": [
+            "Invalid input: expected string, received undefined"
+          ],
+          "content": [
+            "Invalid input: expected string, received undefined"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "name": "create text",
+    "request": {
+      "method": "POST",
+      "path": "/api/workspaces/6c5344ae-7b89-4dd8-ad71-51997a8c2317/sources/text-markdown",
+      "body": {
+        "type": "TEXT",
+        "title": "Fixture note",
+        "content": "NexusMind contract fixture. Route 53 is the AWS DNS service. Alias records work at the zone apex."
+      }
+    },
+    "response": {
+      "status": 201,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "id": "cmx9a15eb0000s8ihp39nlmtd",
+        "workspaceId": "6c5344ae-7b89-4dd8-ad71-51997a8c2317",
+        "type": "TEXT",
+        "title": "Fixture note",
+        "content": "NexusMind contract fixture. Route 53 is the AWS DNS service. Alias records work at the zone apex.",
+        "url": null,
+        "status": "PENDING",
+        "metadata": null,
+        "createdAt": "2026-12-04T17:47:52.595Z",
+        "updatedAt": "2026-12-04T17:47:52.595Z"
+      }
+    }
+  },
+  {
+    "name": "create markdown",
+    "request": {
+      "method": "POST",
+      "path": "/api/workspaces/6c5344ae-7b89-4dd8-ad71-51997a8c2317/sources/text-markdown",
+      "body": {
+        "type": "MARKDOWN",
+        "title": "Fixture markdown",
+        "content": "# Heading\n\nSecond source for bulk delete."
+      }
+    },
+    "response": {
+      "status": 201,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "id": "cmx9a15fk0001s8ih7xe60aki",
+        "workspaceId": "6c5344ae-7b89-4dd8-ad71-51997a8c2317",
+        "type": "MARKDOWN",
+        "title": "Fixture markdown",
+        "content": "# Heading\n\nSecond source for bulk delete.",
+        "url": null,
+        "status": "PENDING",
+        "metadata": null,
+        "createdAt": "2026-12-04T17:47:52.640Z",
+        "updatedAt": "2026-12-04T17:47:52.640Z"
+      }
+    }
+  },
+  {
+    "name": "website validation error",
+    "request": {
+      "method": "POST",
+      "path": "/api/workspaces/6c5344ae-7b89-4dd8-ad71-51997a8c2317/sources/website",
+      "body": {
+        "url": "not a url"
+      }
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "error": "Validation failed",
+        "details": {
+          "url": [
+            "Enter a valid URL"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "name": "youtube validation error",
+    "request": {
+      "method": "POST",
+      "path": "/api/workspaces/6c5344ae-7b89-4dd8-ad71-51997a8c2317/sources/youtube",
+      "body": {}
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "error": "Validation failed",
+        "details": {
+          "url": [
+            "Invalid input: expected string, received undefined"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "name": "pdf missing file",
+    "request": {
+      "method": "POST",
+      "path": "/api/workspaces/6c5344ae-7b89-4dd8-ad71-51997a8c2317/sources/pdf",
+      "body": null
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "error": "PDF file is required"
+      }
+    }
+  },
+  {
+    "name": "poll get source 0",
+    "request": {
+      "method": "GET",
+      "path": "/api/workspaces/6c5344ae-7b89-4dd8-ad71-51997a8c2317/sources/cmx9a15eb0000s8ihp39nlmtd",
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "id": "cmx9a15eb0000s8ihp39nlmtd",
+        "workspaceId": "6c5344ae-7b89-4dd8-ad71-51997a8c2317",
+        "type": "TEXT",
+        "title": "Fixture note",
+        "content": "NexusMind contract fixture. Route 53 is the AWS DNS service. Alias records work at the zone apex.",
+        "url": null,
+        "status": "PROCESSING",
+        "metadata": null,
+        "createdAt": "2026-12-04T17:47:52.595Z",
+        "updatedAt": "2026-12-04T17:47:52.805Z"
+      }
+    }
+  },
+  {
+    "name": "poll get source 1",
+    "request": {
+      "method": "GET",
+      "path": "/api/workspaces/6c5344ae-7b89-4dd8-ad71-51997a8c2317/sources/cmx9a15eb0000s8ihp39nlmtd",
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "id": "cmx9a15eb0000s8ihp39nlmtd",
+        "workspaceId": "6c5344ae-7b89-4dd8-ad71-51997a8c2317",
+        "type": "TEXT",
+        "title": "Fixture note",
+        "content": "NexusMind contract fixture. Route 53 is the AWS DNS service. Alias records work at the zone apex.",
+        "url": null,
+        "status": "PROCESSING",
+        "metadata": {},
+        "createdAt": "2026-12-04T17:47:52.595Z",
+        "updatedAt": "2026-12-04T17:47:52.851Z"
+      }
+    }
+  },
+  {
+    "name": "poll get source 2",
+    "request": {
+      "method": "GET",
+      "path": "/api/workspaces/6c5344ae-7b89-4dd8-ad71-51997a8c2317/sources/cmx9a15eb0000s8ihp39nlmtd",
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "id": "cmx9a15eb0000s8ihp39nlmtd",
+        "workspaceId": "6c5344ae-7b89-4dd8-ad71-51997a8c2317",
+        "type": "TEXT",
+        "title": "Fixture note",
+        "content": "NexusMind contract fixture. Route 53 is the AWS DNS service. Alias records work at the zone apex.",
+        "url": null,
+        "status": "READY",
+        "metadata": {
+          "indexedAt": "2026-12-04T17:47:59.998Z",
+          "chunkCount": 1
+        },
+        "createdAt": "2026-12-04T17:47:52.595Z",
+        "updatedAt": "2026-12-04T17:48:00.000Z"
+      }
+    }
+  },
+  {
+    "name": "list filtered status=READY&q=fixture",
+    "request": {
+      "method": "GET",
+      "path": "/api/workspaces/6c5344ae-7b89-4dd8-ad71-51997a8c2317/sources?status=READY&q=fixture",
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": [
+        {
+          "id": "cmx9a15fk0001s8ih7xe60aki",
+          "workspaceId": "6c5344ae-7b89-4dd8-ad71-51997a8c2317",
+          "type": "MARKDOWN",
+          "title": "Fixture markdown",
+          "content": "# Heading\n\nSecond source for bulk delete.",
+          "url": null,
+          "status": "READY",
+          "metadata": {
+            "indexedAt": "2026-12-04T17:48:00.024Z",
+            "chunkCount": 1
+          },
+          "createdAt": "2026-12-04T17:47:52.640Z",
+          "updatedAt": "2026-12-04T17:48:00.025Z"
+        },
+        {
+          "id": "cmx9a15eb0000s8ihp39nlmtd",
+          "workspaceId": "6c5344ae-7b89-4dd8-ad71-51997a8c2317",
+          "type": "TEXT",
+          "title": "Fixture note",
+          "content": "NexusMind contract fixture. Route 53 is the AWS DNS service. Alias records work at the zone apex.",
+          "url": null,
+          "status": "READY",
+          "metadata": {
+            "indexedAt": "2026-12-04T17:47:59.998Z",
+            "chunkCount": 1
+          },
+          "createdAt": "2026-12-04T17:47:52.595Z",
+          "updatedAt": "2026-12-04T17:48:00.000Z"
+        }
+      ]
+    }
+  },
+  {
+    "name": "retry on ready source",
+    "request": {
+      "method": "POST",
+      "path": "/api/workspaces/6c5344ae-7b89-4dd8-ad71-51997a8c2317/sources/cmx9a15eb0000s8ihp39nlmtd/retry",
+      "body": null
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "error": "Source is already processed and ready"
+      }
+    }
+  },
+  {
+    "name": "get not found",
+    "request": {
+      "method": "GET",
+      "path": "/api/workspaces/6c5344ae-7b89-4dd8-ad71-51997a8c2317/sources/nonexistent",
+      "body": null
+    },
+    "response": {
+      "status": 404,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "error": "Source not found"
+      }
+    }
+  },
+  {
+    "name": "list for bulk delete",
+    "request": {
+      "method": "GET",
+      "path": "/api/workspaces/6c5344ae-7b89-4dd8-ad71-51997a8c2317/sources",
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": [
+        {
+          "id": "cmx9a15fk0001s8ih7xe60aki",
+          "workspaceId": "6c5344ae-7b89-4dd8-ad71-51997a8c2317",
+          "type": "MARKDOWN",
+          "title": "Fixture markdown",
+          "content": "# Heading\n\nSecond source for bulk delete.",
+          "url": null,
+          "status": "READY",
+          "metadata": {
+            "indexedAt": "2026-12-04T17:48:00.024Z",
+            "chunkCount": 1
+          },
+          "createdAt": "2026-12-04T17:47:52.640Z",
+          "updatedAt": "2026-12-04T17:48:00.025Z"
+        },
+        {
+          "id": "cmx9a15eb0000s8ihp39nlmtd",
+          "workspaceId": "6c5344ae-7b89-4dd8-ad71-51997a8c2317",
+          "type": "TEXT",
+          "title": "Fixture note",
+          "content": "NexusMind contract fixture. Route 53 is the AWS DNS service. Alias records work at the zone apex.",
+          "url": null,
+          "status": "READY",
+          "metadata": {
+            "indexedAt": "2026-12-04T17:47:59.998Z",
+            "chunkCount": 1
+          },
+          "createdAt": "2026-12-04T17:47:52.595Z",
+          "updatedAt": "2026-12-04T17:48:00.000Z"
+        }
+      ]
+    }
+  },
+  {
+    "name": "bulk delete validation error",
+    "request": {
+      "method": "POST",
+      "path": "/api/workspaces/6c5344ae-7b89-4dd8-ad71-51997a8c2317/sources/bulk-delete",
+      "body": {
+        "sourceIds": []
+      }
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "error": "Validation failed",
+        "details": {
+          "sourceIds": [
+            "Too small: expected array to have >=1 items"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "name": "delete one",
+    "request": {
+      "method": "DELETE",
+      "path": "/api/workspaces/6c5344ae-7b89-4dd8-ad71-51997a8c2317/sources/cmx9a15fk0001s8ih7xe60aki",
+      "body": null
+    },
+    "response": {
+      "status": 204,
+      "headers": {},
+      "body": null
+    }
+  },
+  {
+    "name": "bulk delete",
+    "request": {
+      "method": "POST",
+      "path": "/api/workspaces/6c5344ae-7b89-4dd8-ad71-51997a8c2317/sources/bulk-delete",
+      "body": {
+        "sourceIds": [
+          "cmx9a15eb0000s8ihp39nlmtd"
+        ]
+      }
+    },
+    "response": {
+      "status": 204,
+      "headers": {},
+      "body": null
+    }
+  },
+  {
+    "name": "sources unauthorized",
+    "request": {
+      "method": "GET",
+      "path": "/api/workspaces/x/sources",
+      "body": null
+    },
+    "response": {
+      "status": 401,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "error": "Unauthorized"
+      }
+    }
+  },
+  {
+    "name": "youtube video without transcript",
+    "request": {
+      "method": "POST",
+      "path": "/api/workspaces/ws-fixture-temp/sources/youtube",
+      "body": {
+        "url": "https://www.youtube.com/watch?v=<video without transcript>",
+        "title": "fixture bad youtube"
+      }
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "error": "Transcript is disabled from youtube for this video"
+      }
+    }
+  },
+  {
+    "name": "pdf success (multipart field \"file\")",
+    "request": {
+      "method": "POST",
+      "path": "/api/workspaces/ws-fixture-temp/sources/pdf",
+      "body": null
+    },
+    "response": {
+      "status": 201,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "id": "cmxdby3dc0003bkihqr8hodd8",
+        "workspaceId": "ws-fixture-temp",
+        "type": "PDF",
+        "title": "fixture",
+        "content": "Fixture PDF text about Route 53 DNS",
+        "url": null,
+        "status": "PENDING",
+        "metadata": {
+          "pages": [
+            "Fixture PDF text about Route 53 DNS"
+          ],
+          "fileUrl": "https://res.cloudinary.com/<cloud>/raw/upload/<path>/fixture.pdf",
+          "fileName": "fixture.pdf",
+          "fileSize": 412,
+          "publicId": "nexusmind_local/pdfs/hmjylsiavkokjzamjh1v.pdf",
+          "pageCount": 1,
+          "resourceType": "raw"
+        },
+        "createdAt": "2026-12-07T13:52:33.936Z",
+        "updatedAt": "2026-12-07T13:52:33.936Z"
+      }
+    }
+  },
+  {
+    "name": "pdf wrong type",
+    "request": {
+      "method": "POST",
+      "path": "/api/workspaces/ws-fixture-temp/sources/pdf",
+      "body": null
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "error": "Only PDF files are allowed"
+      }
+    }
+  },
+  {
+    "name": "delete not found",
+    "request": {
+      "method": "DELETE",
+      "path": "/api/workspaces/ws-fixture-temp/sources/nonexistent",
+      "body": null
+    },
+    "response": {
+      "status": 404,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "error": "Source not found"
+      }
+    }
+  },
+  {
+    "name": "retry not found",
+    "request": {
+      "method": "POST",
+      "path": "/api/workspaces/ws-fixture-temp/sources/nonexistent/retry",
+      "body": {}
+    },
+    "response": {
+      "status": 404,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "error": "Source not found"
+      }
+    }
+  },
+  {
+    "name": "youtube success",
+    "request": {
+      "method": "POST",
+      "path": "/api/workspaces/ws-fixture-temp/sources/youtube",
+      "body": {
+        "url": "https://www.youtube.com/watch?v=<video id>",
+        "title": "fixture youtube"
+      }
+    },
+    "response": {
+      "status": 201,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "id": "cmxdbzlka0008bkihk73xdqbp",
+        "workspaceId": "ws-fixture-temp",
+        "type": "YOUTUBE",
+        "title": "fixture youtube",
+        "content": "نظام أسماء المجالات، أو الـ DNS، هو أساسًا سجل الهاتف للإنترنت. فهو يترجم الأسماء البشرية القابلة للقراءة مثل www.example.com إلى عناوين IP رقمية تستخدمها أجهزة الكمبيوتر للتواصل مع بعضها. Amazon Route 53 هي خدمة من DNS تزود المُطورين والشركات بطريقة موثوق بها وفعالة من حيث التكلفة لتوجيه المستخدمين النهائيين لتطبيقات الإنترنت. توفر Route 53 خدمة الـ DNS بتوافر يصل إلى 100%. تساعد الطبيعة الموزعة لخوادم DNS خاصتنا في ضمان الحصول على إمكانية متناسقة لتوجيه المستخدمين النهائيين للتطبيقات الخاصة بك. تتكامل Amazon Route 53 مع خدمات AWS الأخرى بسهولة كما يمكن أن تُستخدم لتعيين أسماء المجالات لموازني الأحمال، ومثيلات Amazon EC2، وحاويات Amazon S3، وتوزيعات Amazon CloudFront، وموارد AWS الأخرى. إضافةً لذلك، يمكن استخدام Route 53 كذلك مع مواردك غير التابعة لـ AWS. يساعد تدفق نقل Route 53 في تحسين أداء وموثوقية التطبيقات الخاصة بك لدى المستخدمين النهائيين. إذا كنت تُشغل تطبيقك في مناطق متعددة حول العالم، يمكنك ضبط التوجيه بسهولة باستخدام تدفق النقل لإرسال كل مستخدم نهائي للموقع الأفضل لكل منهم. يقدم تدفق النقل كذلك تكوينًا سهلًا لتجاوز الفشل لإعادة توجيه المستخدمين إلى موقع بديل إذا أصبحت نقطة النهاية الأساسية للتطبيق غير متوفرة. تدعم Route 53 توافر بنسبة 100%، وتتكامل مع خدمات AWS الأخرى بسهولة وتساعد في تحسين الموثوقية فيما يتعلق بتدفق النقل. تعرَّف على المزيد حول Amazon Route 53 من خلال زيارة aws.amazon.com/route53.",
+        "url": "https://www.youtube.com/watch?v=RGWgfhZByAI",
+        "status": "PENDING",
+        "metadata": {
+          "videoId": "RGWgfhZByAI"
+        },
+        "createdAt": "2026-12-07T13:53:44.170Z",
+        "updatedAt": "2026-12-07T13:53:44.170Z"
+      }
+    }
+  },
+  {
+    "name": "list sources",
+    "request": {
+      "method": "GET",
+      "path": "/api/workspaces/ws-fixture-temp/sources",
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": [
+        {
+          "id": "cmxdbzlka0008bkihk73xdqbp",
+          "workspaceId": "ws-fixture-temp",
+          "type": "YOUTUBE",
+          "title": "fixture youtube",
+          "content": "نظام أسماء المجالات، أو الـ DNS، هو أساسًا سجل الهاتف للإنترنت. فهو يترجم الأسماء البشرية القابلة للقراءة مثل www.example.com إلى عناوين IP رقمية تستخدمها أجهزة الكمبيوتر للتواصل مع بعضها. Amazon Route 53 هي خدمة من DNS تزود المُطورين والشركات بطريقة موثوق بها وفعالة من حيث التكلفة لتوجيه المستخدمين النهائيين لتطبيقات الإنترنت. توفر Route 53 خدمة الـ DNS بتوافر يصل إلى 100%. تساعد الطبيعة الموزعة لخوادم DNS خاصتنا في ضمان الحصول على إمكانية متناسقة لتوجيه المستخدمين النهائيين للتطبيقات الخاصة بك. تتكامل Amazon Route 53 مع خدمات AWS الأخرى بسهولة كما يمكن أن تُستخدم لتعيين أسماء المجالات لموازني الأحمال، ومثيلات Amazon EC2، وحاويات Amazon S3، وتوزيعات Amazon CloudFront، وموارد AWS الأخرى. إضافةً لذلك، يمكن استخدام Route 53 كذلك مع مواردك غير التابعة لـ AWS. يساعد تدفق نقل Route 53 في تحسين أداء وموثوقية التطبيقات الخاصة بك لدى المستخدمين النهائيين. إذا كنت تُشغل تطبيقك في مناطق متعددة حول العالم، يمكنك ضبط التوجيه بسهولة باستخدام تدفق النقل لإرسال كل مستخدم نهائي للموقع الأفضل لكل منهم. يقدم تدفق النقل كذلك تكوينًا سهلًا لتجاوز الفشل لإعادة توجيه المستخدمين إلى موقع بديل إذا أصبحت نقطة النهاية الأساسية للتطبيق غير متوفرة. تدعم Route 53 توافر بنسبة 100%، وتتكامل مع خدمات AWS الأخرى بسهولة وتساعد في تحسين الموثوقية فيما يتعلق بتدفق النقل. تعرَّف على المزيد حول Amazon Route 53 من خلال زيارة aws.amazon.com/route53.",
+          "url": "https://www.youtube.com/watch?v=RGWgfhZByAI",
+          "status": "READY",
+          "metadata": {
+            "videoId": "RGWgfhZByAI",
+            "indexedAt": "2026-12-07T13:53:47.542Z",
+            "chunkCount": 2
+          },
+          "createdAt": "2026-12-07T13:53:44.170Z",
+          "updatedAt": "2026-12-07T13:53:47.543Z"
+        },
+        {
+          "id": "cmxdby3dc0003bkihqr8hodd8",
+          "workspaceId": "ws-fixture-temp",
+          "type": "PDF",
+          "title": "fixture",
+          "content": "Fixture PDF text about Route 53 DNS",
+          "url": null,
+          "status": "READY",
+          "metadata": {
+            "pages": [
+              "Fixture PDF text about Route 53 DNS"
+            ],
+            "fileUrl": "https://res.cloudinary.com/<cloud>/raw/upload/<path>/fixture.pdf",
+            "fileName": "fixture.pdf",
+            "fileSize": 412,
+            "publicId": "nexusmind_local/pdfs/hmjylsiavkokjzamjh1v.pdf",
+            "indexedAt": "2026-12-07T13:52:37.163Z",
+            "pageCount": 1,
+            "chunkCount": 1,
+            "resourceType": "raw"
+          },
+          "createdAt": "2026-12-07T13:52:33.936Z",
+          "updatedAt": "2026-12-07T13:52:37.165Z"
+        }
+      ]
+    }
+  },
+  {
+    "name": "get youtube",
+    "request": {
+      "method": "GET",
+      "path": "/api/workspaces/ws-fixture-temp/sources/cmxdbzlka0008bkihk73xdqbp",
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "id": "cmxdbzlka0008bkihk73xdqbp",
+        "workspaceId": "ws-fixture-temp",
+        "type": "YOUTUBE",
+        "title": "fixture youtube",
+        "content": "نظام أسماء المجالات، أو الـ DNS، هو أساسًا سجل الهاتف للإنترنت. فهو يترجم الأسماء البشرية القابلة للقراءة مثل www.example.com إلى عناوين IP رقمية تستخدمها أجهزة الكمبيوتر للتواصل مع بعضها. Amazon Route 53 هي خدمة من DNS تزود المُطورين والشركات بطريقة موثوق بها وفعالة من حيث التكلفة لتوجيه المستخدمين النهائيين لتطبيقات الإنترنت. توفر Route 53 خدمة الـ DNS بتوافر يصل إلى 100%. تساعد الطبيعة الموزعة لخوادم DNS خاصتنا في ضمان الحصول على إمكانية متناسقة لتوجيه المستخدمين النهائيين للتطبيقات الخاصة بك. تتكامل Amazon Route 53 مع خدمات AWS الأخرى بسهولة كما يمكن أن تُستخدم لتعيين أسماء المجالات لموازني الأحمال، ومثيلات Amazon EC2، وحاويات Amazon S3، وتوزيعات Amazon CloudFront، وموارد AWS الأخرى. إضافةً لذلك، يمكن استخدام Route 53 كذلك مع مواردك غير التابعة لـ AWS. يساعد تدفق نقل Route 53 في تحسين أداء وموثوقية التطبيقات الخاصة بك لدى المستخدمين النهائيين. إذا كنت تُشغل تطبيقك في مناطق متعددة حول العالم، يمكنك ضبط التوجيه بسهولة باستخدام تدفق النقل لإرسال كل مستخدم نهائي للموقع الأفضل لكل منهم. يقدم تدفق النقل كذلك تكوينًا سهلًا لتجاوز الفشل لإعادة توجيه المستخدمين إلى موقع بديل إذا أصبحت نقطة النهاية الأساسية للتطبيق غير متوفرة. تدعم Route 53 توافر بنسبة 100%، وتتكامل مع خدمات AWS الأخرى بسهولة وتساعد في تحسين الموثوقية فيما يتعلق بتدفق النقل. تعرَّف على المزيد حول Amazon Route 53 من خلال زيارة aws.amazon.com/route53.",
+        "url": "https://www.youtube.com/watch?v=RGWgfhZByAI",
+        "status": "READY",
+        "metadata": {
+          "videoId": "RGWgfhZByAI",
+          "indexedAt": "2026-12-07T13:53:47.542Z",
+          "chunkCount": 2
+        },
+        "createdAt": "2026-12-07T13:53:44.170Z",
+        "updatedAt": "2026-12-07T13:53:47.543Z"
+      }
+    }
+  },
+  {
+    "name": "website success",
+    "request": {
+      "method": "POST",
+      "path": "/api/workspaces/ws-fixture-temp/sources/website",
+      "body": {
+        "url": "https://example.com",
+        "title": "fixture website"
+      }
+    },
+    "response": {
+      "status": 201,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "id": "cmxdc8ymh0000vcih3o22ftx9",
+        "workspaceId": "ws-fixture-temp",
+        "type": "WEBSITE",
+        "title": "fixture website",
+        "content": "This domain is for use in documentation examples without needing permission. This is not a service; avoid relying on it for testing and monitoring purposes.\n\nهذا النطاق مُخصص للاستخدام في أمثلة التوثيق دون الحاجة إلى إذن. هذه ليست خدمة، يُرجى تجنب الاعتماد عليها لأغراض الاختبار والمراقبة.\n\n该域名仅用于文档示例，无需获得许可。这并非一项服务，请勿将其用于测试和监控目的。\n\nL’usage de ce domaine est réservé à des exemples de documentation, sans autorisation préalable. Il ne s’agit pas d’un service ; son utilisation à des fins de test ou de surveillance est à éviter.\n\nДанный домен предназначен для использования в примерах документации без необходимости получения предварительного разрешения. Это не сервис; не рекомендуется его использование для тестирования и мониторинга.\n\nEste dominio está destinado al uso en ejemplos de documentación sin necesidad de permiso. Esto no es un servicio; evitar utilizarlo para realizar pruebas o monitoreos.\n\n [Learn more](https://iana.org/help/example-domains)",
+        "url": "https://example.com",
+        "status": "PENDING",
+        "metadata": {
+          "indexedAt": "2026-12-07T14:01:05.618Z",
+          "chunkCount": 1,
+          "importedFrom": "https://example.com"
+        },
+        "createdAt": "2026-12-07T14:01:01.001Z",
+        "updatedAt": "2026-12-07T14:01:05.619Z"
+      }
+    }
+  },
+  {
+    "name": "get website source",
+    "request": {
+      "method": "GET",
+      "path": "/api/workspaces/ws-fixture-temp/sources/cmxdc8ymh0000vcih3o22ftx9",
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "id": "cmxdc8ymh0000vcih3o22ftx9",
+        "workspaceId": "ws-fixture-temp",
+        "type": "WEBSITE",
+        "title": "fixture website",
+        "content": "This domain is for use in documentation examples without needing permission. This is not a service; avoid relying on it for testing and monitoring purposes.\n\nهذا النطاق مُخصص للاستخدام في أمثلة التوثيق دون الحاجة إلى إذن. هذه ليست خدمة، يُرجى تجنب الاعتماد عليها لأغراض الاختبار والمراقبة.\n\n该域名仅用于文档示例，无需获得许可。这并非一项服务，请勿将其用于测试和监控目的。\n\nL’usage de ce domaine est réservé à des exemples de documentation, sans autorisation préalable. Il ne s’agit pas d’un service ; son utilisation à des fins de test ou de surveillance est à éviter.\n\nДанный домен предназначен для использования в примерах документации без необходимости получения предварительного разрешения. Это не сервис; не рекомендуется его использование для тестирования и мониторинга.\n\nEste dominio está destinado al uso en ejemplos de documentación sin necesidad de permiso. Esto no es un servicio; evitar utilizarlo para realizar pruebas o monitoreos.\n\n [Learn more](https://iana.org/help/example-domains)",
+        "url": "https://example.com",
+        "status": "READY",
+        "metadata": {
+          "indexedAt": "2026-12-07T14:01:05.618Z",
+          "chunkCount": 1,
+          "importedFrom": "https://example.com"
+        },
+        "createdAt": "2026-12-07T14:01:01.001Z",
+        "updatedAt": "2026-12-07T14:01:05.619Z"
+      }
+    }
+  }
+]

@@ -1,18 +1,17 @@
 """FastAPI app factory."""
 
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 
+from nexusmind.api.error_handlers import register_exception_handlers
 from nexusmind.api.routers import health
 from nexusmind.core.config import Settings, get_settings
 from nexusmind.core.request_id import REQUEST_ID_HEADER, RequestIDMiddleware
-from nexusmind.core.resources import AppResources, open_resources
-
-ResourceFactory = Callable[[Settings], Awaitable[AppResources]]
+from nexusmind.core.resources import ResourceFactory, open_resources
 
 
 def create_app(
@@ -33,6 +32,7 @@ def create_app(
 
     app = FastAPI(title="NexusMind API", lifespan=lifespan)
     app.state.settings = settings
+    register_exception_handlers(app)
 
     # Last added runs first (outermost). Request ID wraps everything.
     app.add_middleware(GZipMiddleware, minimum_size=1024)

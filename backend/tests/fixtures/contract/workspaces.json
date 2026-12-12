@@ -1,0 +1,299 @@
+[
+  {
+    "name": "list (existing data)",
+    "request": {
+      "method": "GET",
+      "path": "/api/workspaces",
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": [
+        {
+          "id": "4264261f-eb60-453a-869b-85a69dffbd13",
+          "title": "testWS1",
+          "description": "WS1 DESC",
+          "icon": null,
+          "defaultModel": "gpt-4o-mini",
+          "createdAt": "2026-11-18T09:07:10.258Z",
+          "updatedAt": "2026-11-18T09:07:10.258Z"
+        }
+      ]
+    }
+  },
+  {
+    "name": "get existing",
+    "request": {
+      "method": "GET",
+      "path": "/api/workspaces/4264261f-eb60-453a-869b-85a69dffbd13",
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "id": "4264261f-eb60-453a-869b-85a69dffbd13",
+        "title": "testWS1",
+        "description": "WS1 DESC",
+        "icon": null,
+        "defaultModel": "gpt-4o-mini",
+        "createdAt": "2026-11-18T09:07:10.258Z",
+        "updatedAt": "2026-11-18T09:07:10.258Z"
+      }
+    }
+  },
+  {
+    "name": "get not found",
+    "request": {
+      "method": "GET",
+      "path": "/api/workspaces/nonexistent",
+      "body": null
+    },
+    "response": {
+      "status": 404,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "error": "Workspace not found"
+      }
+    }
+  },
+  {
+    "name": "create validation error",
+    "request": {
+      "method": "POST",
+      "path": "/api/workspaces",
+      "body": {}
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "error": "Validation failed",
+        "details": {
+          "title": [
+            "Invalid input: expected string, received undefined"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "name": "create bad model",
+    "request": {
+      "method": "POST",
+      "path": "/api/workspaces",
+      "body": {
+        "title": "x",
+        "defaultModel": "bad"
+      }
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "error": "Validation failed",
+        "details": {
+          "defaultModel": [
+            "Invalid option: expected one of \"gpt-4o-mini\"|\"gpt-4o\""
+          ]
+        }
+      }
+    }
+  },
+  {
+    "name": "update empty body",
+    "request": {
+      "method": "PATCH",
+      "path": "/api/workspaces/4264261f-eb60-453a-869b-85a69dffbd13",
+      "body": {}
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "error": "Validation failed",
+        "details": {}
+      }
+    }
+  },
+  {
+    "name": "create",
+    "request": {
+      "method": "POST",
+      "path": "/api/workspaces",
+      "body": {
+        "title": "contract-fixture-tmp",
+        "description": "temporary for contract capture",
+        "icon": "T",
+        "defaultModel": "gpt-4o-mini"
+      }
+    },
+    "response": {
+      "status": 201,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "id": "6c5344ae-7b89-4dd8-ad71-51997a8c2317",
+        "title": "contract-fixture-tmp",
+        "description": "temporary for contract capture",
+        "icon": "T",
+        "defaultModel": "gpt-4o-mini",
+        "createdAt": "2026-12-04T17:47:52.360Z",
+        "updatedAt": "2026-12-04T17:47:52.360Z"
+      }
+    }
+  },
+  {
+    "name": "update",
+    "request": {
+      "method": "PATCH",
+      "path": "/api/workspaces/6c5344ae-7b89-4dd8-ad71-51997a8c2317",
+      "body": {
+        "description": "updated"
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "id": "6c5344ae-7b89-4dd8-ad71-51997a8c2317",
+        "title": "contract-fixture-tmp",
+        "description": "updated",
+        "icon": "T",
+        "defaultModel": "gpt-4o-mini",
+        "createdAt": "2026-12-04T17:47:52.360Z",
+        "updatedAt": "2026-12-04T17:47:52.482Z"
+      }
+    }
+  },
+  {
+    "name": "get",
+    "request": {
+      "method": "GET",
+      "path": "/api/workspaces/6c5344ae-7b89-4dd8-ad71-51997a8c2317",
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "id": "6c5344ae-7b89-4dd8-ad71-51997a8c2317",
+        "title": "contract-fixture-tmp",
+        "description": "updated",
+        "icon": "T",
+        "defaultModel": "gpt-4o-mini",
+        "createdAt": "2026-12-04T17:47:52.360Z",
+        "updatedAt": "2026-12-04T17:47:52.482Z"
+      }
+    }
+  },
+  {
+    "name": "delete",
+    "request": {
+      "method": "DELETE",
+      "path": "/api/workspaces/6c5344ae-7b89-4dd8-ad71-51997a8c2317",
+      "body": null
+    },
+    "response": {
+      "status": 204,
+      "headers": {},
+      "body": null
+    }
+  },
+  {
+    "name": "get after delete",
+    "request": {
+      "method": "GET",
+      "path": "/api/workspaces/6c5344ae-7b89-4dd8-ad71-51997a8c2317",
+      "body": null
+    },
+    "response": {
+      "status": 404,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "error": "Workspace not found"
+      }
+    }
+  },
+  {
+    "name": "list (final)",
+    "request": {
+      "method": "GET",
+      "path": "/api/workspaces",
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": [
+        {
+          "id": "4264261f-eb60-453a-869b-85a69dffbd13",
+          "title": "testWS1",
+          "description": "WS1 DESC",
+          "icon": null,
+          "defaultModel": "gpt-4o-mini",
+          "createdAt": "2026-11-18T09:07:10.258Z",
+          "updatedAt": "2026-11-18T09:07:10.258Z"
+        }
+      ]
+    }
+  },
+  {
+    "name": "workspace patch not found",
+    "request": {
+      "method": "PATCH",
+      "path": "/api/workspaces/nonexistent",
+      "body": {
+        "title": "x"
+      }
+    },
+    "response": {
+      "status": 404,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "error": "Workspace not found"
+      }
+    }
+  },
+  {
+    "name": "workspace delete not found",
+    "request": {
+      "method": "DELETE",
+      "path": "/api/workspaces/nonexistent",
+      "body": null
+    },
+    "response": {
+      "status": 404,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "error": "Workspace not found"
+      }
+    }
+  }
+]

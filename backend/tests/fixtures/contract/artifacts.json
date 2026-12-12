@@ -1,0 +1,1818 @@
+[
+  {
+    "name": "create validation error",
+    "request": {
+      "method": "POST",
+      "path": "/api/workspaces/6c5344ae-7b89-4dd8-ad71-51997a8c2317/artifacts",
+      "body": {
+        "type": "BAD"
+      }
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "error": "Validation failed",
+        "details": {
+          "type": [
+            "Invalid option: expected one of \"SUMMARY\"|\"TAKEAWAYS\"|\"FLASHCARDS\"|\"QUIZ\"|\"MINDMAP\"|\"REPORT\""
+          ]
+        }
+      }
+    }
+  },
+  {
+    "name": "list existing workspace",
+    "request": {
+      "method": "GET",
+      "path": "/api/workspaces/4264261f-eb60-453a-869b-85a69dffbd13/artifacts",
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": []
+    }
+  },
+  {
+    "name": "create summary",
+    "request": {
+      "method": "POST",
+      "path": "/api/workspaces/6c5344ae-7b89-4dd8-ad71-51997a8c2317/artifacts",
+      "body": {
+        "type": "SUMMARY",
+        "title": "Fixture summary"
+      }
+    },
+    "response": {
+      "status": 201,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "id": "cmx9a1fw90006s8iheffqm54w",
+        "workspaceId": "6c5344ae-7b89-4dd8-ad71-51997a8c2317",
+        "type": "SUMMARY",
+        "title": "Fixture summary",
+        "content": null,
+        "sourceIds": [
+          "cmx9a15fk0001s8ih7xe60aki",
+          "cmx9a15eb0000s8ihp39nlmtd"
+        ],
+        "status": "PENDING",
+        "metadata": null,
+        "createdAt": "2026-12-04T17:48:06.201Z",
+        "updatedAt": "2026-12-04T17:48:06.201Z"
+      }
+    }
+  },
+  {
+    "name": "poll get artifact 0",
+    "request": {
+      "method": "GET",
+      "path": "/api/workspaces/6c5344ae-7b89-4dd8-ad71-51997a8c2317/artifacts/cmx9a1fw90006s8iheffqm54w",
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "id": "cmx9a1fw90006s8iheffqm54w",
+        "workspaceId": "6c5344ae-7b89-4dd8-ad71-51997a8c2317",
+        "type": "SUMMARY",
+        "title": "Fixture summary",
+        "content": null,
+        "sourceIds": [
+          "cmx9a15fk0001s8ih7xe60aki",
+          "cmx9a15eb0000s8ihp39nlmtd"
+        ],
+        "status": "PENDING",
+        "metadata": null,
+        "createdAt": "2026-12-04T17:48:06.201Z",
+        "updatedAt": "2026-12-04T17:48:06.201Z"
+      }
+    }
+  },
+  {
+    "name": "poll get artifact 1",
+    "request": {
+      "method": "GET",
+      "path": "/api/workspaces/6c5344ae-7b89-4dd8-ad71-51997a8c2317/artifacts/cmx9a1fw90006s8iheffqm54w",
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "id": "cmx9a1fw90006s8iheffqm54w",
+        "workspaceId": "6c5344ae-7b89-4dd8-ad71-51997a8c2317",
+        "type": "SUMMARY",
+        "title": "Fixture summary",
+        "content": null,
+        "sourceIds": [
+          "cmx9a15fk0001s8ih7xe60aki",
+          "cmx9a15eb0000s8ihp39nlmtd"
+        ],
+        "status": "PROCESSING",
+        "metadata": null,
+        "createdAt": "2026-12-04T17:48:06.201Z",
+        "updatedAt": "2026-12-04T17:48:06.305Z"
+      }
+    }
+  },
+  {
+    "name": "poll get artifact 2",
+    "request": {
+      "method": "GET",
+      "path": "/api/workspaces/6c5344ae-7b89-4dd8-ad71-51997a8c2317/artifacts/cmx9a1fw90006s8iheffqm54w",
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "id": "cmx9a1fw90006s8iheffqm54w",
+        "workspaceId": "6c5344ae-7b89-4dd8-ad71-51997a8c2317",
+        "type": "SUMMARY",
+        "title": "Fixture summary",
+        "content": null,
+        "sourceIds": [
+          "cmx9a15fk0001s8ih7xe60aki",
+          "cmx9a15eb0000s8ihp39nlmtd"
+        ],
+        "status": "PROCESSING",
+        "metadata": null,
+        "createdAt": "2026-12-04T17:48:06.201Z",
+        "updatedAt": "2026-12-04T17:48:06.305Z"
+      }
+    }
+  },
+  {
+    "name": "poll get artifact 3",
+    "request": {
+      "method": "GET",
+      "path": "/api/workspaces/6c5344ae-7b89-4dd8-ad71-51997a8c2317/artifacts/cmx9a1fw90006s8iheffqm54w",
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "id": "cmx9a1fw90006s8iheffqm54w",
+        "workspaceId": "6c5344ae-7b89-4dd8-ad71-51997a8c2317",
+        "type": "SUMMARY",
+        "title": "Fixture summary",
+        "content": {
+          "markdown": "# Summary of Sources\n\n## Fixture Markdown\n\n- **Source Purpose**: The first source mentions it is a markdown document rel…[truncated for fixture]"
+        },
+        "sourceIds": [
+          "cmx9a15fk0001s8ih7xe60aki",
+          "cmx9a15eb0000s8ihp39nlmtd"
+        ],
+        "status": "READY",
+        "metadata": {
+          "generatedAt": "2026-12-04T17:48:14.557Z"
+        },
+        "createdAt": "2026-12-04T17:48:06.201Z",
+        "updatedAt": "2026-12-04T17:48:14.559Z"
+      }
+    }
+  },
+  {
+    "name": "list",
+    "request": {
+      "method": "GET",
+      "path": "/api/workspaces/6c5344ae-7b89-4dd8-ad71-51997a8c2317/artifacts",
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": [
+        {
+          "id": "cmx9a1fw90006s8iheffqm54w",
+          "workspaceId": "6c5344ae-7b89-4dd8-ad71-51997a8c2317",
+          "type": "SUMMARY",
+          "title": "Fixture summary",
+          "content": {
+            "markdown": "# Summary of Sources\n\n## Fixture Markdown\n\n- **Source Purpose**: The first source mentions it is a markdown document rel…[truncated for fixture]"
+          },
+          "sourceIds": [
+            "cmx9a15fk0001s8ih7xe60aki",
+            "cmx9a15eb0000s8ihp39nlmtd"
+          ],
+          "status": "READY",
+          "metadata": {
+            "generatedAt": "2026-12-04T17:48:14.557Z"
+          },
+          "createdAt": "2026-12-04T17:48:06.201Z",
+          "updatedAt": "2026-12-04T17:48:14.559Z"
+        }
+      ]
+    }
+  },
+  {
+    "name": "delete",
+    "request": {
+      "method": "DELETE",
+      "path": "/api/workspaces/6c5344ae-7b89-4dd8-ad71-51997a8c2317/artifacts/cmx9a1fw90006s8iheffqm54w",
+      "body": null
+    },
+    "response": {
+      "status": 204,
+      "headers": {},
+      "body": null
+    }
+  },
+  {
+    "name": "artifact get not found",
+    "request": {
+      "method": "GET",
+      "path": "/api/workspaces/ws-fixture-temp/artifacts/nonexistent",
+      "body": null
+    },
+    "response": {
+      "status": 404,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "error": "Artifact not found"
+      }
+    }
+  },
+  {
+    "name": "artifact delete not found",
+    "request": {
+      "method": "DELETE",
+      "path": "/api/workspaces/ws-fixture-temp/artifacts/nonexistent",
+      "body": null
+    },
+    "response": {
+      "status": 404,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "error": "Artifact not found"
+      }
+    }
+  },
+  {
+    "name": "create artifact FLASHCARDS",
+    "request": {
+      "method": "POST",
+      "path": "/api/workspaces/ws-fixture-temp/artifacts",
+      "body": {
+        "type": "FLASHCARDS"
+      }
+    },
+    "response": {
+      "status": 201,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "id": "cmxdbymtc0005bkih8thunj6t",
+        "workspaceId": "ws-fixture-temp",
+        "type": "FLASHCARDS",
+        "title": "Flashcards · 7/12/2026",
+        "content": null,
+        "sourceIds": [
+          "cmxdby3dc0003bkihqr8hodd8"
+        ],
+        "status": "PENDING",
+        "metadata": null,
+        "createdAt": "2026-12-07T13:52:59.136Z",
+        "updatedAt": "2026-12-07T13:52:59.136Z"
+      }
+    }
+  },
+  {
+    "name": "create artifact QUIZ",
+    "request": {
+      "method": "POST",
+      "path": "/api/workspaces/ws-fixture-temp/artifacts",
+      "body": {
+        "type": "QUIZ"
+      }
+    },
+    "response": {
+      "status": 201,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "id": "cmxdbymud0006bkihj9o22ub5",
+        "workspaceId": "ws-fixture-temp",
+        "type": "QUIZ",
+        "title": "Quiz · 7/12/2026",
+        "content": null,
+        "sourceIds": [
+          "cmxdby3dc0003bkihqr8hodd8"
+        ],
+        "status": "PENDING",
+        "metadata": null,
+        "createdAt": "2026-12-07T13:52:59.173Z",
+        "updatedAt": "2026-12-07T13:52:59.173Z"
+      }
+    }
+  },
+  {
+    "name": "create artifact REPORT",
+    "request": {
+      "method": "POST",
+      "path": "/api/workspaces/ws-fixture-temp/artifacts",
+      "body": {
+        "type": "REPORT"
+      }
+    },
+    "response": {
+      "status": 201,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "id": "cmxdbymvn0007bkihsc6991am",
+        "workspaceId": "ws-fixture-temp",
+        "type": "REPORT",
+        "title": "AI Report · 7/12/2026",
+        "content": null,
+        "sourceIds": [
+          "cmxdby3dc0003bkihqr8hodd8"
+        ],
+        "status": "PENDING",
+        "metadata": null,
+        "createdAt": "2026-12-07T13:52:59.219Z",
+        "updatedAt": "2026-12-07T13:52:59.219Z"
+      }
+    }
+  },
+  {
+    "name": "list artifacts",
+    "request": {
+      "method": "GET",
+      "path": "/api/workspaces/ws-fixture-temp/artifacts",
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": [
+        {
+          "id": "cmxdbymvn0007bkihsc6991am",
+          "workspaceId": "ws-fixture-temp",
+          "type": "REPORT",
+          "title": "AI Report · 7/12/2026",
+          "content": null,
+          "sourceIds": [
+            "cmxdby3dc0003bkihqr8hodd8"
+          ],
+          "status": "PROCESSING",
+          "metadata": null,
+          "createdAt": "2026-12-07T13:52:59.219Z",
+          "updatedAt": "2026-12-07T13:52:59.366Z"
+        },
+        {
+          "id": "cmxdbymud0006bkihj9o22ub5",
+          "workspaceId": "ws-fixture-temp",
+          "type": "QUIZ",
+          "title": "Quiz · 7/12/2026",
+          "content": null,
+          "sourceIds": [
+            "cmxdby3dc0003bkihqr8hodd8"
+          ],
+          "status": "PROCESSING",
+          "metadata": null,
+          "createdAt": "2026-12-07T13:52:59.173Z",
+          "updatedAt": "2026-12-07T13:52:59.381Z"
+        },
+        {
+          "id": "cmxdbymtc0005bkih8thunj6t",
+          "workspaceId": "ws-fixture-temp",
+          "type": "FLASHCARDS",
+          "title": "Flashcards · 7/12/2026",
+          "content": {
+            "cards": [
+              {
+                "back": "Route 53 is a scalable and highly available Domain Name System (DNS) web service offered by AWS.",
+                "front": "What is Route 53?"
+              },
+              {
+                "back": "Route 53 performs domain registration, DNS routing, and health checking of resources.",
+                "front": "What are the primary functions of Route 53?"
+              },
+              {
+                "back": "Route 53 enables traffic management through routing policies like Simple, Weighted, Latency, and Geolocation.",
+                "front": "How does Route 53 enable traffic management?"
+              },
+              {
+                "back": "Health checks are used to monitor the health of resources and to route traffic only to healthy endpoints.",
+                "front": "What is the purpose of health checks in Route 53?"
+              },
+              {
+                "back": "DNS records are entries in the DNS database that provide information about a domain and its associated resources.",
+                "front": "What are DNS records?"
+              },
+              {
+                "back": "Route 53 supports various DNS record types including A, AAAA, CNAME, MX, and TXT records.",
+                "front": "What types of DNS records can be created in Route 53?"
+              },
+              {
+                "back": "A hosted zone is a container for records that belong to a particular domain.",
+                "front": "What is a hosted zone in Route 53?"
+              },
+              {
+                "back": "Domain registration in Route 53 allows users to purchase and manage their domain names directly through AWS.",
+                "front": "What is the purpose of domain registration in Route 53?"
+              },
+              {
+                "back": "DNS failover in Route 53 automatically directs traffic to an alternate resource when the primary resource is unhealthy.",
+                "front": "What is DNS failover and how does Route 53 implement it?"
+              },
+              {
+                "back": "Latency-based routing directs users to the AWS endpoint that provides the lowest latency, improving the speed of access.",
+                "front": "Explain what latency-based routing is in Route 53."
+              }
+            ]
+          },
+          "sourceIds": [
+            "cmxdby3dc0003bkihqr8hodd8"
+          ],
+          "status": "READY",
+          "metadata": {
+            "generatedAt": "2026-12-07T13:53:05.629Z"
+          },
+          "createdAt": "2026-12-07T13:52:59.136Z",
+          "updatedAt": "2026-12-07T13:53:05.629Z"
+        }
+      ]
+    }
+  },
+  {
+    "name": "create artifact TAKEAWAYS",
+    "request": {
+      "method": "POST",
+      "path": "/api/workspaces/ws-fixture-temp/artifacts",
+      "body": {
+        "type": "TAKEAWAYS"
+      }
+    },
+    "response": {
+      "status": 201,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "id": "cmxdbzmbz000bbkihj1otqtrp",
+        "workspaceId": "ws-fixture-temp",
+        "type": "TAKEAWAYS",
+        "title": "Key Takeaways · 7/12/2026",
+        "content": null,
+        "sourceIds": [
+          "cmxdby3dc0003bkihqr8hodd8"
+        ],
+        "status": "PENDING",
+        "metadata": null,
+        "createdAt": "2026-12-07T13:53:45.167Z",
+        "updatedAt": "2026-12-07T13:53:45.167Z"
+      }
+    }
+  },
+  {
+    "name": "create artifact MINDMAP",
+    "request": {
+      "method": "POST",
+      "path": "/api/workspaces/ws-fixture-temp/artifacts",
+      "body": {
+        "type": "MINDMAP"
+      }
+    },
+    "response": {
+      "status": 201,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "id": "cmxdbzmdf000cbkih3bnbmet9",
+        "workspaceId": "ws-fixture-temp",
+        "type": "MINDMAP",
+        "title": "Mind Map · 7/12/2026",
+        "content": null,
+        "sourceIds": [
+          "cmxdby3dc0003bkihqr8hodd8"
+        ],
+        "status": "PENDING",
+        "metadata": null,
+        "createdAt": "2026-12-07T13:53:45.219Z",
+        "updatedAt": "2026-12-07T13:53:45.219Z"
+      }
+    }
+  },
+  {
+    "name": "list artifacts",
+    "request": {
+      "method": "GET",
+      "path": "/api/workspaces/ws-fixture-temp/artifacts",
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": [
+        {
+          "id": "cmxdbzmdf000cbkih3bnbmet9",
+          "workspaceId": "ws-fixture-temp",
+          "type": "MINDMAP",
+          "title": "Mind Map · 7/12/2026",
+          "content": {
+            "edges": [
+              {
+                "id": "e1",
+                "source": "1",
+                "target": "2"
+              },
+              {
+                "id": "e2",
+                "source": "1",
+                "target": "3"
+              },
+              {
+                "id": "e3",
+                "source": "1",
+                "target": "4"
+              },
+              {
+                "id": "e4",
+                "source": "1",
+                "target": "5"
+              },
+              {
+                "id": "e5",
+                "source": "1",
+                "target": "6"
+              },
+              {
+                "id": "e6",
+                "source": "1",
+                "target": "7"
+              },
+              {
+                "id": "e7",
+                "source": "1",
+                "target": "8"
+              },
+              {
+                "id": "e8",
+                "source": "1",
+                "target": "9"
+              }
+            ],
+            "nodes": [
+              {
+                "id": "1",
+                "label": "Route 53 DNS"
+              },
+              {
+                "id": "2",
+                "label": "Overview"
+              },
+              {
+                "id": "3",
+                "label": "Key Features"
+              },
+              {
+                "id": "4",
+                "label": "Domain Registration"
+              },
+              {
+                "id": "5",
+                "label": "DNS Management"
+              },
+              {
+                "id": "6",
+                "label": "Health Checks"
+              },
+              {
+                "id": "7",
+                "label": "Routing Policies"
+              },
+              {
+                "id": "8",
+                "label": "Security Features"
+              },
+              {
+                "id": "9",
+                "label": "Use Cases"
+              }
+            ]
+          },
+          "sourceIds": [
+            "cmxdby3dc0003bkihqr8hodd8"
+          ],
+          "status": "READY",
+          "metadata": {
+            "generatedAt": "2026-12-07T13:53:49.732Z"
+          },
+          "createdAt": "2026-12-07T13:53:45.219Z",
+          "updatedAt": "2026-12-07T13:53:49.732Z"
+        },
+        {
+          "id": "cmxdbzmbz000bbkihj1otqtrp",
+          "workspaceId": "ws-fixture-temp",
+          "type": "TAKEAWAYS",
+          "title": "Key Takeaways · 7/12/2026",
+          "content": {
+            "items": [
+              "Route 53 is a scalable Domain Name System (DNS) service provided by AWS.",
+              "It offers high availability and low latency through a global network of DNS servers.",
+              "Route 53 can be used for domain registration, DNS routing, and health checking applications.",
+              "Supports multiple routing policies including simple, weighted, latency-based, and geolocation.",
+              "Integration with AWS services allows for seamless cloud resource management.",
+              "Provides DNS failover capabilities to enhance application reliability.",
+              "Route 53 is designed to automatically scale to meet the demands of your application."
+            ]
+          },
+          "sourceIds": [
+            "cmxdby3dc0003bkihqr8hodd8"
+          ],
+          "status": "READY",
+          "metadata": {
+            "generatedAt": "2026-12-07T13:53:48.870Z"
+          },
+          "createdAt": "2026-12-07T13:53:45.167Z",
+          "updatedAt": "2026-12-07T13:53:48.871Z"
+        },
+        {
+          "id": "cmxdbymvn0007bkihsc6991am",
+          "workspaceId": "ws-fixture-temp",
+          "type": "REPORT",
+          "title": "AI Report · 7/12/2026",
+          "content": {
+            "markdown": "# Report on Route 53 DNS\n\n## Introduction\nAmazon Route 53 is a scalable Domain Name System (DNS) web service designed to provide DNS services effectively and to route end users to applications. It integrates seamlessly with other AWS services, enhancing its value for users operating within the AWS ecosystem.\n\n## Overview of Route 53\n### Functionality\nRoute 53 serves two primary functions: 1) DNS service, and 2) routing traffic to resources. With Route 53, users can register domain names, manage DNS records, and direct applications' traffic across the globe.\n\n### Key Features\n- **Domain Registration**: Users can register new domain names and manage existing domains directly through Route 53.\n- **DNS Management**: Supports various record types (A, AAAA, CNAME, etc.) for flexible DNS configuration.\n- **Health Checks**: Monitors the health of application endpoints and routes traffic only to healthy resources.\n- **Traffic Flow**: Creates and manages complex routing configurations based on various policies (latency-based, geo-location, etc.).  \n\n## Architecture\nRoute 53 is based on a global network of DNS servers that ensures high availability and low latency. Its architecture consists of:\n- **Run-time infrastructure**: Handles DNS queries using multiple servers across geographic locations.\n- **Management interface**: Allows users to manage their domains via the AWS Management Console, CLI, or APIs.\n\n## DNS Query Types\nRoute 53 can handle several types of DNS queries, including:\n- **A Records**: Map a domain name to an IP address.\n- **CNAME Records**: Alias one domain name to another.\n- **MX Records**: Direct emails for a domain.\n\n## Traffic Management Policies\nRoute 53 offers various routing policies, enabling users to tailor how DNS queries are resolved based on performance and user location:\n1. **Simple Routing**: Basic routing to a single resource.\n2. **Weighted Routing**: Distributes traffic across multiple resources based on pre-defined weights.\n3. **Latency-based Routing**: Directs users to the lowest latency endpoint.\n4. **Geo DNS**: Routes users based on their geographic location.\n\n## Comparative Analysis\n### Route 53 vs. Other DNS Services\nCompared to other DNS services, Route 53 is particularly strong in following aspects:\n- **Integration with AWS**: Seamless usability with AWS services such as Elastic Load Balancing and CloudFront.\n- **Scalability**: Designed to handle sudden spikes in DNS queries with ease.\n- **Cost-effectiveness**: Flexible pricing model that allows users to pay only for what they use.\n\n## Conclusion\nAmazon Route 53 provides a robust, scalable solution for DNS management and traffic routing. Its integration with the AWS ecosystem, coupled with its extensive feature set and manageable pricing, makes it a preferred choice for many organizations managing their online presence. By leveraging its capabilities, users can ensure high availability and optimal performance of their web applications.",
+            "sections": [
+              {
+                "title": "Introduction",
+                "content": "Amazon Route 53 is a scalable Domain Name System (DNS) web service designed to provide DNS services effectively and to route end users to applications. It integrates seamlessly with other AWS services, enhancing its value for users operating within the AWS ecosystem."
+              },
+              {
+                "title": "Overview of Route 53",
+                "content": "### Functionality\nRoute 53 serves two primary functions: 1) DNS service, and 2) routing traffic to resources. With Route 53, users can register domain names, manage DNS records, and direct applications' traffic across the globe.\n\n### Key Features\n- **Domain Registration**: Users can register new domain names and manage existing domains directly through Route 53.\n- **DNS Management**: Supports various record types (A, AAAA, CNAME, etc.) for flexible DNS configuration.\n- **Health Checks**: Monitors the health of application endpoints and routes traffic only to healthy resources.\n- **Traffic Flow**: Creates and manages complex routing configurations based on various policies (latency-based, geo-location, etc.).  "
+              },
+              {
+                "title": "Architecture",
+                "content": "Route 53 is based on a global network of DNS servers that ensures high availability and low latency. Its architecture consists of:\n- **Run-time infrastructure**: Handles DNS queries using multiple servers across geographic locations.\n- **Management interface**: Allows users to manage their domains via the AWS Management Console, CLI, or APIs."
+              },
+              {
+                "title": "DNS Query Types",
+                "content": "Route 53 can handle several types of DNS queries, including:\n- **A Records**: Map a domain name to an IP address.\n- **CNAME Records**: Alias one domain name to another.\n- **MX Records**: Direct emails for a domain."
+              },
+              {
+                "title": "Traffic Management Policies",
+                "content": "Route 53 offers various routing policies, enabling users to tailor how DNS queries are resolved based on performance and user location:\n1. **Simple Routing**: Basic routing to a single resource.\n2. **Weighted Routing**: Distributes traffic across multiple resources based on pre-defined weights.\n3. **Latency-based Routing**: Directs users to the lowest latency endpoint.\n4. **Geo DNS**: Routes users based on their geographic location."
+              },
+              {
+                "title": "Comparative Analysis",
+                "content": "### Route 53 vs. Other DNS Services\nCompared to other DNS services, Route 53 is particularly strong in following aspects:\n- **Integration with AWS**: Seamless usability with AWS services such as Elastic Load Balancing and CloudFront.\n- **Scalability**: Designed to handle sudden spikes in DNS queries with ease.\n- **Cost-effectiveness**: Flexible pricing model that allows users to pay only for what they use."
+              },
+              {
+                "title": "Conclusion",
+                "content": "Amazon Route 53 provides a robust, scalable solution for DNS management and traffic routing. Its integration with the AWS ecosystem, coupled with its extensive feature set and manageable pricing, makes it a preferred choice for many organizations managing their online presence. By leveraging its capabilities, users can ensure high availability and optimal performance of their web applications."
+              }
+            ]
+          },
+          "sourceIds": [
+            "cmxdby3dc0003bkihqr8hodd8"
+          ],
+          "status": "READY",
+          "metadata": {
+            "generatedAt": "2026-12-07T13:53:18.512Z"
+          },
+          "createdAt": "2026-12-07T13:52:59.219Z",
+          "updatedAt": "2026-12-07T13:53:18.513Z"
+        },
+        {
+          "id": "cmxdbymud0006bkihj9o22ub5",
+          "workspaceId": "ws-fixture-temp",
+          "type": "QUIZ",
+          "title": "Quiz · 7/12/2026",
+          "content": {
+            "questions": [
+              {
+                "options": [
+                  "Hosting websites",
+                  "Domain Name System (DNS) web service",
+                  "Providing cloud storage",
+                  "Web application firewall"
+                ],
+                "question": "What is Amazon Route 53 primarily used for?",
+                "explanation": "Amazon Route 53 is primarily used as a Domain Name System (DNS) web service, providing a reliable and cost-effective way to route end users to Internet applications.",
+                "correctIndex": 1
+              },
+              {
+                "options": [
+                  "Domain registration",
+                  "Load balancing",
+                  "Static IP addresses",
+                  "Data warehousing"
+                ],
+                "question": "Which of the following features does Route 53 provide?",
+                "explanation": "Route 53 provides several features including domain registration, allowing users to register new domain names.",
+                "correctIndex": 0
+              },
+              {
+                "options": [
+                  "Simple Routing",
+                  "Weighted Routing",
+                  "Latency-Based Routing",
+                  "All of the above"
+                ],
+                "question": "What type of routing policy does Route 53 support for DNS?",
+                "explanation": "Route 53 supports multiple routing policies such as Simple, Weighted, and Latency-Based Routing among others. This flexibility allows users to implement varied routing strategies based on their application needs.",
+                "correctIndex": 3
+              },
+              {
+                "options": [
+                  "Load testing",
+                  "Health checks",
+                  "Cache servers",
+                  "Static website hosting"
+                ],
+                "question": "How does Route 53 help improve application availability?",
+                "explanation": "Route 53 helps improve application availability through health checks, which monitor the status of resources and automatically reroute traffic to healthy endpoints if any failures are detected.",
+                "correctIndex": 1
+              },
+              {
+                "options": [
+                  "To verify DNS record accuracy",
+                  "To monitor the uptime and performance of endpoints",
+                  "To evaluate the search engine ranking",
+                  "To manage billing processes"
+                ],
+                "question": "What is the function of a health check in Route 53?",
+                "explanation": "Health checks in Route 53 monitor the availability and performance of specified endpoints, ensuring that user traffic is directed only to those that are operational.",
+                "correctIndex": 1
+              },
+              {
+                "options": [
+                  "Routes users to the nearest geographical server",
+                  "Routes users to the server with the fastest response time",
+                  "Routes traffic based on server load",
+                  "Routes users to a randomly selected server"
+                ],
+                "question": "Which of the following best describes 'latency-based routing' in Route 53?",
+                "explanation": "Latency-based routing in Route 53 directs user requests to the server that can provide the lowest latency, i.e., the fastest response time.",
+                "correctIndex": 1
+              },
+              {
+                "options": [
+                  "They support any record type",
+                  "They can point to AWS resources without using an IP address",
+                  "They are less secure than traditional CNAME records",
+                  "They do not support routing policies"
+                ],
+                "question": "What is a benefit of using Alias records in Route 53?",
+                "explanation": "Alias records in Route 53 allow users to point domain names directly to AWS resources without the need for an IP address, simplifying resource management.",
+                "correctIndex": 1
+              },
+              {
+                "options": [
+                  "1",
+                  "5",
+                  "10",
+                  "Unlimited"
+                ],
+                "question": "What is the maximum number of health checks that can be associated with a Route 53 resource?",
+                "explanation": "Route 53 allows an 'unlimited' number of health checks to be associated with a particular resource, enhancing the monitoring and reliability of applications.",
+                "correctIndex": 3
+              },
+              {
+                "options": [
+                  "Ability to manage data center operations globally",
+                  "Global DNS server architecture",
+                  "Reduced latency through local caching",
+                  "Free domain registration"
+                ],
+                "question": "What is Route 53’s primary advantage in a global context?",
+                "explanation": "Route 53's primary advantage is its global DNS server architecture, which helps provide reliable DNS service worldwide.",
+                "correctIndex": 1
+              },
+              {
+                "options": [
+                  "Using the AWS Management Console only",
+                  "Through API or SDK",
+                  "Manually editing DNS records",
+                  "Using third-party tools"
+                ],
+                "question": "How can users automate DNS record management in Route 53?",
+                "explanation": "Users can automate DNS record management in Route 53 using the AWS API or SDK, which allows for programmatic interactions to create, update, and delete records efficiently.",
+                "correctIndex": 1
+              }
+            ]
+          },
+          "sourceIds": [
+            "cmxdby3dc0003bkihqr8hodd8"
+          ],
+          "status": "READY",
+          "metadata": {
+            "generatedAt": "2026-12-07T13:53:16.353Z"
+          },
+          "createdAt": "2026-12-07T13:52:59.173Z",
+          "updatedAt": "2026-12-07T13:53:16.353Z"
+        },
+        {
+          "id": "cmxdbymtc0005bkih8thunj6t",
+          "workspaceId": "ws-fixture-temp",
+          "type": "FLASHCARDS",
+          "title": "Flashcards · 7/12/2026",
+          "content": {
+            "cards": [
+              {
+                "back": "Route 53 is a scalable and highly available Domain Name System (DNS) web service offered by AWS.",
+                "front": "What is Route 53?"
+              },
+              {
+                "back": "Route 53 performs domain registration, DNS routing, and health checking of resources.",
+                "front": "What are the primary functions of Route 53?"
+              },
+              {
+                "back": "Route 53 enables traffic management through routing policies like Simple, Weighted, Latency, and Geolocation.",
+                "front": "How does Route 53 enable traffic management?"
+              },
+              {
+                "back": "Health checks are used to monitor the health of resources and to route traffic only to healthy endpoints.",
+                "front": "What is the purpose of health checks in Route 53?"
+              },
+              {
+                "back": "DNS records are entries in the DNS database that provide information about a domain and its associated resources.",
+                "front": "What are DNS records?"
+              },
+              {
+                "back": "Route 53 supports various DNS record types including A, AAAA, CNAME, MX, and TXT records.",
+                "front": "What types of DNS records can be created in Route 53?"
+              },
+              {
+                "back": "A hosted zone is a container for records that belong to a particular domain.",
+                "front": "What is a hosted zone in Route 53?"
+              },
+              {
+                "back": "Domain registration in Route 53 allows users to purchase and manage their domain names directly through AWS.",
+                "front": "What is the purpose of domain registration in Route 53?"
+              },
+              {
+                "back": "DNS failover in Route 53 automatically directs traffic to an alternate resource when the primary resource is unhealthy.",
+                "front": "What is DNS failover and how does Route 53 implement it?"
+              },
+              {
+                "back": "Latency-based routing directs users to the AWS endpoint that provides the lowest latency, improving the speed of access.",
+                "front": "Explain what latency-based routing is in Route 53."
+              }
+            ]
+          },
+          "sourceIds": [
+            "cmxdby3dc0003bkihqr8hodd8"
+          ],
+          "status": "READY",
+          "metadata": {
+            "generatedAt": "2026-12-07T13:53:05.629Z"
+          },
+          "createdAt": "2026-12-07T13:52:59.136Z",
+          "updatedAt": "2026-12-07T13:53:05.629Z"
+        }
+      ]
+    }
+  },
+  {
+    "name": "get artifact",
+    "request": {
+      "method": "GET",
+      "path": "/api/workspaces/ws-fixture-temp/artifacts/cmxdbzmdf000cbkih3bnbmet9",
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "id": "cmxdbzmdf000cbkih3bnbmet9",
+        "workspaceId": "ws-fixture-temp",
+        "type": "MINDMAP",
+        "title": "Mind Map · 7/12/2026",
+        "content": {
+          "edges": [
+            {
+              "id": "e1",
+              "source": "1",
+              "target": "2"
+            },
+            {
+              "id": "e2",
+              "source": "1",
+              "target": "3"
+            },
+            {
+              "id": "e3",
+              "source": "1",
+              "target": "4"
+            },
+            {
+              "id": "e4",
+              "source": "1",
+              "target": "5"
+            },
+            {
+              "id": "e5",
+              "source": "1",
+              "target": "6"
+            },
+            {
+              "id": "e6",
+              "source": "1",
+              "target": "7"
+            },
+            {
+              "id": "e7",
+              "source": "1",
+              "target": "8"
+            },
+            {
+              "id": "e8",
+              "source": "1",
+              "target": "9"
+            }
+          ],
+          "nodes": [
+            {
+              "id": "1",
+              "label": "Route 53 DNS"
+            },
+            {
+              "id": "2",
+              "label": "Overview"
+            },
+            {
+              "id": "3",
+              "label": "Key Features"
+            },
+            {
+              "id": "4",
+              "label": "Domain Registration"
+            },
+            {
+              "id": "5",
+              "label": "DNS Management"
+            },
+            {
+              "id": "6",
+              "label": "Health Checks"
+            },
+            {
+              "id": "7",
+              "label": "Routing Policies"
+            },
+            {
+              "id": "8",
+              "label": "Security Features"
+            },
+            {
+              "id": "9",
+              "label": "Use Cases"
+            }
+          ]
+        },
+        "sourceIds": [
+          "cmxdby3dc0003bkihqr8hodd8"
+        ],
+        "status": "READY",
+        "metadata": {
+          "generatedAt": "2026-12-07T13:53:49.732Z"
+        },
+        "createdAt": "2026-12-07T13:53:45.219Z",
+        "updatedAt": "2026-12-07T13:53:49.732Z"
+      }
+    }
+  },
+  {
+    "name": "list artifacts all types",
+    "request": {
+      "method": "GET",
+      "path": "/api/workspaces/ws-fixture-temp/artifacts",
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": [
+        {
+          "id": "cmxdbzmdf000cbkih3bnbmet9",
+          "workspaceId": "ws-fixture-temp",
+          "type": "MINDMAP",
+          "title": "Mind Map · 7/12/2026",
+          "content": {
+            "edges": [
+              {
+                "id": "e1",
+                "source": "1",
+                "target": "2"
+              },
+              {
+                "id": "e2",
+                "source": "1",
+                "target": "3"
+              },
+              {
+                "id": "e3",
+                "source": "1",
+                "target": "4"
+              },
+              {
+                "id": "e4",
+                "source": "1",
+                "target": "5"
+              },
+              {
+                "id": "e5",
+                "source": "1",
+                "target": "6"
+              },
+              {
+                "id": "e6",
+                "source": "1",
+                "target": "7"
+              },
+              {
+                "id": "e7",
+                "source": "1",
+                "target": "8"
+              },
+              {
+                "id": "e8",
+                "source": "1",
+                "target": "9"
+              }
+            ],
+            "nodes": [
+              {
+                "id": "1",
+                "label": "Route 53 DNS"
+              },
+              {
+                "id": "2",
+                "label": "Overview"
+              },
+              {
+                "id": "3",
+                "label": "Key Features"
+              },
+              {
+                "id": "4",
+                "label": "Domain Registration"
+              },
+              {
+                "id": "5",
+                "label": "DNS Management"
+              },
+              {
+                "id": "6",
+                "label": "Health Checks"
+              },
+              {
+                "id": "7",
+                "label": "Routing Policies"
+              },
+              {
+                "id": "8",
+                "label": "Security Features"
+              },
+              {
+                "id": "9",
+                "label": "Use Cases"
+              }
+            ]
+          },
+          "sourceIds": [
+            "cmxdby3dc0003bkihqr8hodd8"
+          ],
+          "status": "READY",
+          "metadata": {
+            "generatedAt": "2026-12-07T13:53:49.732Z"
+          },
+          "createdAt": "2026-12-07T13:53:45.219Z",
+          "updatedAt": "2026-12-07T13:53:49.732Z"
+        },
+        {
+          "id": "cmxdbzmbz000bbkihj1otqtrp",
+          "workspaceId": "ws-fixture-temp",
+          "type": "TAKEAWAYS",
+          "title": "Key Takeaways · 7/12/2026",
+          "content": {
+            "items": [
+              "Route 53 is a scalable Domain Name System (DNS) service provided by AWS.",
+              "It offers high availability and low latency through a global network of DNS servers.",
+              "Route 53 can be used for domain registration, DNS routing, and health checking applications.",
+              "Supports multiple routing policies including simple, weighted, latency-based, and geolocation.",
+              "Integration with AWS services allows for seamless cloud resource management.",
+              "Provides DNS failover capabilities to enhance application reliability.",
+              "Route 53 is designed to automatically scale to meet the demands of your application."
+            ]
+          },
+          "sourceIds": [
+            "cmxdby3dc0003bkihqr8hodd8"
+          ],
+          "status": "READY",
+          "metadata": {
+            "generatedAt": "2026-12-07T13:53:48.870Z"
+          },
+          "createdAt": "2026-12-07T13:53:45.167Z",
+          "updatedAt": "2026-12-07T13:53:48.871Z"
+        },
+        {
+          "id": "cmxdbymvn0007bkihsc6991am",
+          "workspaceId": "ws-fixture-temp",
+          "type": "REPORT",
+          "title": "AI Report · 7/12/2026",
+          "content": {
+            "markdown": "# Report on Route 53 DNS\n\n## Introduction\nAmazon Route 53 is a scalable Domain Name System (DNS) web service designed to provide DNS services effectively and to route end users to applications. It integrates seamlessly with other AWS services, enhancing its value for users operating within the AWS ecosystem.\n\n## Overview of Route 53\n### Functionality\nRoute 53 serves two primary functions: 1) DNS service, and 2) routing traffic to resources. With Route 53, users can register domain names, manage DNS records, and direct applications' traffic across the globe.\n\n### Key Features\n- **Domain Registration**: Users can register new domain names and manage existing domains directly through Route 53.\n- **DNS Management**: Supports various record types (A, AAAA, CNAME, etc.) for flexible DNS configuration.\n- **Health Checks**: Monitors the health of application endpoints and routes traffic only to healthy resources.\n- **Traffic Flow**: Creates and manages complex routing configurations based on various policies (latency-based, geo-location, etc.).  \n\n## Architecture\nRoute 53 is based on a global network of DNS servers that ensures high availability and low latency. Its architecture consists of:\n- **Run-time infrastructure**: Handles DNS queries using multiple servers across geographic locations.\n- **Management interface**: Allows users to manage their domains via the AWS Management Console, CLI, or APIs.\n\n## DNS Query Types\nRoute 53 can handle several types of DNS queries, including:\n- **A Records**: Map a domain name to an IP address.\n- **CNAME Records**: Alias one domain name to another.\n- **MX Records**: Direct emails for a domain.\n\n## Traffic Management Policies\nRoute 53 offers various routing policies, enabling users to tailor how DNS queries are resolved based on performance and user location:\n1. **Simple Routing**: Basic routing to a single resource.\n2. **Weighted Routing**: Distributes traffic across multiple resources based on pre-defined weights.\n3. **Latency-based Routing**: Directs users to the lowest latency endpoint.\n4. **Geo DNS**: Routes users based on their geographic location.\n\n## Comparative Analysis\n### Route 53 vs. Other DNS Services\nCompared to other DNS services, Route 53 is particularly strong in following aspects:\n- **Integration with AWS**: Seamless usability with AWS services such as Elastic Load Balancing and CloudFront.\n- **Scalability**: Designed to handle sudden spikes in DNS queries with ease.\n- **Cost-effectiveness**: Flexible pricing model that allows users to pay only for what they use.\n\n## Conclusion\nAmazon Route 53 provides a robust, scalable solution for DNS management and traffic routing. Its integration with the AWS ecosystem, coupled with its extensive feature set and manageable pricing, makes it a preferred choice for many organizations managing their online presence. By leveraging its capabilities, users can ensure high availability and optimal performance of their web applications.",
+            "sections": [
+              {
+                "title": "Introduction",
+                "content": "Amazon Route 53 is a scalable Domain Name System (DNS) web service designed to provide DNS services effectively and to route end users to applications. It integrates seamlessly with other AWS services, enhancing its value for users operating within the AWS ecosystem."
+              },
+              {
+                "title": "Overview of Route 53",
+                "content": "### Functionality\nRoute 53 serves two primary functions: 1) DNS service, and 2) routing traffic to resources. With Route 53, users can register domain names, manage DNS records, and direct applications' traffic across the globe.\n\n### Key Features\n- **Domain Registration**: Users can register new domain names and manage existing domains directly through Route 53.\n- **DNS Management**: Supports various record types (A, AAAA, CNAME, etc.) for flexible DNS configuration.\n- **Health Checks**: Monitors the health of application endpoints and routes traffic only to healthy resources.\n- **Traffic Flow**: Creates and manages complex routing configurations based on various policies (latency-based, geo-location, etc.).  "
+              },
+              {
+                "title": "Architecture",
+                "content": "Route 53 is based on a global network of DNS servers that ensures high availability and low latency. Its architecture consists of:\n- **Run-time infrastructure**: Handles DNS queries using multiple servers across geographic locations.\n- **Management interface**: Allows users to manage their domains via the AWS Management Console, CLI, or APIs."
+              },
+              {
+                "title": "DNS Query Types",
+                "content": "Route 53 can handle several types of DNS queries, including:\n- **A Records**: Map a domain name to an IP address.\n- **CNAME Records**: Alias one domain name to another.\n- **MX Records**: Direct emails for a domain."
+              },
+              {
+                "title": "Traffic Management Policies",
+                "content": "Route 53 offers various routing policies, enabling users to tailor how DNS queries are resolved based on performance and user location:\n1. **Simple Routing**: Basic routing to a single resource.\n2. **Weighted Routing**: Distributes traffic across multiple resources based on pre-defined weights.\n3. **Latency-based Routing**: Directs users to the lowest latency endpoint.\n4. **Geo DNS**: Routes users based on their geographic location."
+              },
+              {
+                "title": "Comparative Analysis",
+                "content": "### Route 53 vs. Other DNS Services\nCompared to other DNS services, Route 53 is particularly strong in following aspects:\n- **Integration with AWS**: Seamless usability with AWS services such as Elastic Load Balancing and CloudFront.\n- **Scalability**: Designed to handle sudden spikes in DNS queries with ease.\n- **Cost-effectiveness**: Flexible pricing model that allows users to pay only for what they use."
+              },
+              {
+                "title": "Conclusion",
+                "content": "Amazon Route 53 provides a robust, scalable solution for DNS management and traffic routing. Its integration with the AWS ecosystem, coupled with its extensive feature set and manageable pricing, makes it a preferred choice for many organizations managing their online presence. By leveraging its capabilities, users can ensure high availability and optimal performance of their web applications."
+              }
+            ]
+          },
+          "sourceIds": [
+            "cmxdby3dc0003bkihqr8hodd8"
+          ],
+          "status": "READY",
+          "metadata": {
+            "generatedAt": "2026-12-07T13:53:18.512Z"
+          },
+          "createdAt": "2026-12-07T13:52:59.219Z",
+          "updatedAt": "2026-12-07T13:53:18.513Z"
+        },
+        {
+          "id": "cmxdbymud0006bkihj9o22ub5",
+          "workspaceId": "ws-fixture-temp",
+          "type": "QUIZ",
+          "title": "Quiz · 7/12/2026",
+          "content": {
+            "questions": [
+              {
+                "options": [
+                  "Hosting websites",
+                  "Domain Name System (DNS) web service",
+                  "Providing cloud storage",
+                  "Web application firewall"
+                ],
+                "question": "What is Amazon Route 53 primarily used for?",
+                "explanation": "Amazon Route 53 is primarily used as a Domain Name System (DNS) web service, providing a reliable and cost-effective way to route end users to Internet applications.",
+                "correctIndex": 1
+              },
+              {
+                "options": [
+                  "Domain registration",
+                  "Load balancing",
+                  "Static IP addresses",
+                  "Data warehousing"
+                ],
+                "question": "Which of the following features does Route 53 provide?",
+                "explanation": "Route 53 provides several features including domain registration, allowing users to register new domain names.",
+                "correctIndex": 0
+              },
+              {
+                "options": [
+                  "Simple Routing",
+                  "Weighted Routing",
+                  "Latency-Based Routing",
+                  "All of the above"
+                ],
+                "question": "What type of routing policy does Route 53 support for DNS?",
+                "explanation": "Route 53 supports multiple routing policies such as Simple, Weighted, and Latency-Based Routing among others. This flexibility allows users to implement varied routing strategies based on their application needs.",
+                "correctIndex": 3
+              },
+              {
+                "options": [
+                  "Load testing",
+                  "Health checks",
+                  "Cache servers",
+                  "Static website hosting"
+                ],
+                "question": "How does Route 53 help improve application availability?",
+                "explanation": "Route 53 helps improve application availability through health checks, which monitor the status of resources and automatically reroute traffic to healthy endpoints if any failures are detected.",
+                "correctIndex": 1
+              },
+              {
+                "options": [
+                  "To verify DNS record accuracy",
+                  "To monitor the uptime and performance of endpoints",
+                  "To evaluate the search engine ranking",
+                  "To manage billing processes"
+                ],
+                "question": "What is the function of a health check in Route 53?",
+                "explanation": "Health checks in Route 53 monitor the availability and performance of specified endpoints, ensuring that user traffic is directed only to those that are operational.",
+                "correctIndex": 1
+              },
+              {
+                "options": [
+                  "Routes users to the nearest geographical server",
+                  "Routes users to the server with the fastest response time",
+                  "Routes traffic based on server load",
+                  "Routes users to a randomly selected server"
+                ],
+                "question": "Which of the following best describes 'latency-based routing' in Route 53?",
+                "explanation": "Latency-based routing in Route 53 directs user requests to the server that can provide the lowest latency, i.e., the fastest response time.",
+                "correctIndex": 1
+              },
+              {
+                "options": [
+                  "They support any record type",
+                  "They can point to AWS resources without using an IP address",
+                  "They are less secure than traditional CNAME records",
+                  "They do not support routing policies"
+                ],
+                "question": "What is a benefit of using Alias records in Route 53?",
+                "explanation": "Alias records in Route 53 allow users to point domain names directly to AWS resources without the need for an IP address, simplifying resource management.",
+                "correctIndex": 1
+              },
+              {
+                "options": [
+                  "1",
+                  "5",
+                  "10",
+                  "Unlimited"
+                ],
+                "question": "What is the maximum number of health checks that can be associated with a Route 53 resource?",
+                "explanation": "Route 53 allows an 'unlimited' number of health checks to be associated with a particular resource, enhancing the monitoring and reliability of applications.",
+                "correctIndex": 3
+              },
+              {
+                "options": [
+                  "Ability to manage data center operations globally",
+                  "Global DNS server architecture",
+                  "Reduced latency through local caching",
+                  "Free domain registration"
+                ],
+                "question": "What is Route 53’s primary advantage in a global context?",
+                "explanation": "Route 53's primary advantage is its global DNS server architecture, which helps provide reliable DNS service worldwide.",
+                "correctIndex": 1
+              },
+              {
+                "options": [
+                  "Using the AWS Management Console only",
+                  "Through API or SDK",
+                  "Manually editing DNS records",
+                  "Using third-party tools"
+                ],
+                "question": "How can users automate DNS record management in Route 53?",
+                "explanation": "Users can automate DNS record management in Route 53 using the AWS API or SDK, which allows for programmatic interactions to create, update, and delete records efficiently.",
+                "correctIndex": 1
+              }
+            ]
+          },
+          "sourceIds": [
+            "cmxdby3dc0003bkihqr8hodd8"
+          ],
+          "status": "READY",
+          "metadata": {
+            "generatedAt": "2026-12-07T13:53:16.353Z"
+          },
+          "createdAt": "2026-12-07T13:52:59.173Z",
+          "updatedAt": "2026-12-07T13:53:16.353Z"
+        },
+        {
+          "id": "cmxdbymtc0005bkih8thunj6t",
+          "workspaceId": "ws-fixture-temp",
+          "type": "FLASHCARDS",
+          "title": "Flashcards · 7/12/2026",
+          "content": {
+            "cards": [
+              {
+                "back": "Route 53 is a scalable and highly available Domain Name System (DNS) web service offered by AWS.",
+                "front": "What is Route 53?"
+              },
+              {
+                "back": "Route 53 performs domain registration, DNS routing, and health checking of resources.",
+                "front": "What are the primary functions of Route 53?"
+              },
+              {
+                "back": "Route 53 enables traffic management through routing policies like Simple, Weighted, Latency, and Geolocation.",
+                "front": "How does Route 53 enable traffic management?"
+              },
+              {
+                "back": "Health checks are used to monitor the health of resources and to route traffic only to healthy endpoints.",
+                "front": "What is the purpose of health checks in Route 53?"
+              },
+              {
+                "back": "DNS records are entries in the DNS database that provide information about a domain and its associated resources.",
+                "front": "What are DNS records?"
+              },
+              {
+                "back": "Route 53 supports various DNS record types including A, AAAA, CNAME, MX, and TXT records.",
+                "front": "What types of DNS records can be created in Route 53?"
+              },
+              {
+                "back": "A hosted zone is a container for records that belong to a particular domain.",
+                "front": "What is a hosted zone in Route 53?"
+              },
+              {
+                "back": "Domain registration in Route 53 allows users to purchase and manage their domain names directly through AWS.",
+                "front": "What is the purpose of domain registration in Route 53?"
+              },
+              {
+                "back": "DNS failover in Route 53 automatically directs traffic to an alternate resource when the primary resource is unhealthy.",
+                "front": "What is DNS failover and how does Route 53 implement it?"
+              },
+              {
+                "back": "Latency-based routing directs users to the AWS endpoint that provides the lowest latency, improving the speed of access.",
+                "front": "Explain what latency-based routing is in Route 53."
+              }
+            ]
+          },
+          "sourceIds": [
+            "cmxdby3dc0003bkihqr8hodd8"
+          ],
+          "status": "READY",
+          "metadata": {
+            "generatedAt": "2026-12-07T13:53:05.629Z"
+          },
+          "createdAt": "2026-12-07T13:52:59.136Z",
+          "updatedAt": "2026-12-07T13:53:05.629Z"
+        }
+      ]
+    }
+  },
+  {
+    "name": "get artifact MINDMAP (READY)",
+    "request": {
+      "method": "GET",
+      "path": "/api/workspaces/ws-fixture-temp/artifacts/cmxdbzmdf000cbkih3bnbmet9",
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "id": "cmxdbzmdf000cbkih3bnbmet9",
+        "workspaceId": "ws-fixture-temp",
+        "type": "MINDMAP",
+        "title": "Mind Map · 7/12/2026",
+        "content": {
+          "edges": [
+            {
+              "id": "e1",
+              "source": "1",
+              "target": "2"
+            },
+            {
+              "id": "e2",
+              "source": "1",
+              "target": "3"
+            },
+            {
+              "id": "e3",
+              "source": "1",
+              "target": "4"
+            },
+            {
+              "id": "e4",
+              "source": "1",
+              "target": "5"
+            },
+            {
+              "id": "e5",
+              "source": "1",
+              "target": "6"
+            },
+            {
+              "id": "e6",
+              "source": "1",
+              "target": "7"
+            },
+            {
+              "id": "e7",
+              "source": "1",
+              "target": "8"
+            },
+            {
+              "id": "e8",
+              "source": "1",
+              "target": "9"
+            }
+          ],
+          "nodes": [
+            {
+              "id": "1",
+              "label": "Route 53 DNS"
+            },
+            {
+              "id": "2",
+              "label": "Overview"
+            },
+            {
+              "id": "3",
+              "label": "Key Features"
+            },
+            {
+              "id": "4",
+              "label": "Domain Registration"
+            },
+            {
+              "id": "5",
+              "label": "DNS Management"
+            },
+            {
+              "id": "6",
+              "label": "Health Checks"
+            },
+            {
+              "id": "7",
+              "label": "Routing Policies"
+            },
+            {
+              "id": "8",
+              "label": "Security Features"
+            },
+            {
+              "id": "9",
+              "label": "Use Cases"
+            }
+          ]
+        },
+        "sourceIds": [
+          "cmxdby3dc0003bkihqr8hodd8"
+        ],
+        "status": "READY",
+        "metadata": {
+          "generatedAt": "2026-12-07T13:53:49.732Z"
+        },
+        "createdAt": "2026-12-07T13:53:45.219Z",
+        "updatedAt": "2026-12-07T13:53:49.732Z"
+      }
+    }
+  },
+  {
+    "name": "get artifact TAKEAWAYS (READY)",
+    "request": {
+      "method": "GET",
+      "path": "/api/workspaces/ws-fixture-temp/artifacts/cmxdbzmbz000bbkihj1otqtrp",
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "id": "cmxdbzmbz000bbkihj1otqtrp",
+        "workspaceId": "ws-fixture-temp",
+        "type": "TAKEAWAYS",
+        "title": "Key Takeaways · 7/12/2026",
+        "content": {
+          "items": [
+            "Route 53 is a scalable Domain Name System (DNS) service provided by AWS.",
+            "It offers high availability and low latency through a global network of DNS servers.",
+            "Route 53 can be used for domain registration, DNS routing, and health checking applications.",
+            "Supports multiple routing policies including simple, weighted, latency-based, and geolocation.",
+            "Integration with AWS services allows for seamless cloud resource management.",
+            "Provides DNS failover capabilities to enhance application reliability.",
+            "Route 53 is designed to automatically scale to meet the demands of your application."
+          ]
+        },
+        "sourceIds": [
+          "cmxdby3dc0003bkihqr8hodd8"
+        ],
+        "status": "READY",
+        "metadata": {
+          "generatedAt": "2026-12-07T13:53:48.870Z"
+        },
+        "createdAt": "2026-12-07T13:53:45.167Z",
+        "updatedAt": "2026-12-07T13:53:48.871Z"
+      }
+    }
+  },
+  {
+    "name": "get artifact REPORT (READY)",
+    "request": {
+      "method": "GET",
+      "path": "/api/workspaces/ws-fixture-temp/artifacts/cmxdbymvn0007bkihsc6991am",
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "id": "cmxdbymvn0007bkihsc6991am",
+        "workspaceId": "ws-fixture-temp",
+        "type": "REPORT",
+        "title": "AI Report · 7/12/2026",
+        "content": {
+          "markdown": "# Report on Route 53 DNS\n\n## Introduction\nAmazon Route 53 is a scalable Domain Name System (DNS) web service designed to provide DNS services effectively and to route end users to applications. It integrates seamlessly with other AWS services, enhancing its value for users operating within the AWS ecosystem.\n\n## Overview of Route 53\n### Functionality\nRoute 53 serves two primary functions: 1) DNS service, and 2) routing traffic to resources. With Route 53, users can register domain names, manage DNS records, and direct applications' traffic across the globe.\n\n### Key Features\n- **Domain Registration**: Users can register new domain names and manage existing domains directly through Route 53.\n- **DNS Management**: Supports various record types (A, AAAA, CNAME, etc.) for flexible DNS configuration.\n- **Health Checks**: Monitors the health of application endpoints and routes traffic only to healthy resources.\n- **Traffic Flow**: Creates and manages complex routing configurations based on various policies (latency-based, geo-location, etc.).  \n\n## Architecture\nRoute 53 is based on a global network of DNS servers that ensures high availability and low latency. Its architecture consists of:\n- **Run-time infrastructure**: Handles DNS queries using multiple servers across geographic locations.\n- **Management interface**: Allows users to manage their domains via the AWS Management Console, CLI, or APIs.\n\n## DNS Query Types\nRoute 53 can handle several types of DNS queries, including:\n- **A Records**: Map a domain name to an IP address.\n- **CNAME Records**: Alias one domain name to another.\n- **MX Records**: Direct emails for a domain.\n\n## Traffic Management Policies\nRoute 53 offers various routing policies, enabling users to tailor how DNS queries are resolved based on performance and user location:\n1. **Simple Routing**: Basic routing to a single resource.\n2. **Weighted Routing**: Distributes traffic across multiple resources based on pre-defined weights.\n3. **Latency-based Routing**: Directs users to the lowest latency endpoint.\n4. **Geo DNS**: Routes users based on their geographic location.\n\n## Comparative Analysis\n### Route 53 vs. Other DNS Services\nCompared to other DNS services, Route 53 is particularly strong in following aspects:\n- **Integration with AWS**: Seamless usability with AWS services such as Elastic Load Balancing and CloudFront.\n- **Scalability**: Designed to handle sudden spikes in DNS queries with ease.\n- **Cost-effectiveness**: Flexible pricing model that allows users to pay only for what they use.\n\n## Conclusion\nAmazon Route 53 provides a robust, scalable solution for DNS management and traffic routing. Its integration with the AWS ecosystem, coupled with its extensive feature set and manageable pricing, makes it a preferred choice for many organizations managing their online presence. By leveraging its capabilities, users can ensure high availability and optimal performance of their web applications.",
+          "sections": [
+            {
+              "title": "Introduction",
+              "content": "Amazon Route 53 is a scalable Domain Name System (DNS) web service designed to provide DNS services effectively and to route end users to applications. It integrates seamlessly with other AWS services, enhancing its value for users operating within the AWS ecosystem."
+            },
+            {
+              "title": "Overview of Route 53",
+              "content": "### Functionality\nRoute 53 serves two primary functions: 1) DNS service, and 2) routing traffic to resources. With Route 53, users can register domain names, manage DNS records, and direct applications' traffic across the globe.\n\n### Key Features\n- **Domain Registration**: Users can register new domain names and manage existing domains directly through Route 53.\n- **DNS Management**: Supports various record types (A, AAAA, CNAME, etc.) for flexible DNS configuration.\n- **Health Checks**: Monitors the health of application endpoints and routes traffic only to healthy resources.\n- **Traffic Flow**: Creates and manages complex routing configurations based on various policies (latency-based, geo-location, etc.).  "
+            },
+            {
+              "title": "Architecture",
+              "content": "Route 53 is based on a global network of DNS servers that ensures high availability and low latency. Its architecture consists of:\n- **Run-time infrastructure**: Handles DNS queries using multiple servers across geographic locations.\n- **Management interface**: Allows users to manage their domains via the AWS Management Console, CLI, or APIs."
+            },
+            {
+              "title": "DNS Query Types",
+              "content": "Route 53 can handle several types of DNS queries, including:\n- **A Records**: Map a domain name to an IP address.\n- **CNAME Records**: Alias one domain name to another.\n- **MX Records**: Direct emails for a domain."
+            },
+            {
+              "title": "Traffic Management Policies",
+              "content": "Route 53 offers various routing policies, enabling users to tailor how DNS queries are resolved based on performance and user location:\n1. **Simple Routing**: Basic routing to a single resource.\n2. **Weighted Routing**: Distributes traffic across multiple resources based on pre-defined weights.\n3. **Latency-based Routing**: Directs users to the lowest latency endpoint.\n4. **Geo DNS**: Routes users based on their geographic location."
+            },
+            {
+              "title": "Comparative Analysis",
+              "content": "### Route 53 vs. Other DNS Services\nCompared to other DNS services, Route 53 is particularly strong in following aspects:\n- **Integration with AWS**: Seamless usability with AWS services such as Elastic Load Balancing and CloudFront.\n- **Scalability**: Designed to handle sudden spikes in DNS queries with ease.\n- **Cost-effectiveness**: Flexible pricing model that allows users to pay only for what they use."
+            },
+            {
+              "title": "Conclusion",
+              "content": "Amazon Route 53 provides a robust, scalable solution for DNS management and traffic routing. Its integration with the AWS ecosystem, coupled with its extensive feature set and manageable pricing, makes it a preferred choice for many organizations managing their online presence. By leveraging its capabilities, users can ensure high availability and optimal performance of their web applications."
+            }
+          ]
+        },
+        "sourceIds": [
+          "cmxdby3dc0003bkihqr8hodd8"
+        ],
+        "status": "READY",
+        "metadata": {
+          "generatedAt": "2026-12-07T13:53:18.512Z"
+        },
+        "createdAt": "2026-12-07T13:52:59.219Z",
+        "updatedAt": "2026-12-07T13:53:18.513Z"
+      }
+    }
+  },
+  {
+    "name": "get artifact QUIZ (READY)",
+    "request": {
+      "method": "GET",
+      "path": "/api/workspaces/ws-fixture-temp/artifacts/cmxdbymud0006bkihj9o22ub5",
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "id": "cmxdbymud0006bkihj9o22ub5",
+        "workspaceId": "ws-fixture-temp",
+        "type": "QUIZ",
+        "title": "Quiz · 7/12/2026",
+        "content": {
+          "questions": [
+            {
+              "options": [
+                "Hosting websites",
+                "Domain Name System (DNS) web service",
+                "Providing cloud storage",
+                "Web application firewall"
+              ],
+              "question": "What is Amazon Route 53 primarily used for?",
+              "explanation": "Amazon Route 53 is primarily used as a Domain Name System (DNS) web service, providing a reliable and cost-effective way to route end users to Internet applications.",
+              "correctIndex": 1
+            },
+            {
+              "options": [
+                "Domain registration",
+                "Load balancing",
+                "Static IP addresses",
+                "Data warehousing"
+              ],
+              "question": "Which of the following features does Route 53 provide?",
+              "explanation": "Route 53 provides several features including domain registration, allowing users to register new domain names.",
+              "correctIndex": 0
+            },
+            {
+              "options": [
+                "Simple Routing",
+                "Weighted Routing",
+                "Latency-Based Routing",
+                "All of the above"
+              ],
+              "question": "What type of routing policy does Route 53 support for DNS?",
+              "explanation": "Route 53 supports multiple routing policies such as Simple, Weighted, and Latency-Based Routing among others. This flexibility allows users to implement varied routing strategies based on their application needs.",
+              "correctIndex": 3
+            },
+            {
+              "options": [
+                "Load testing",
+                "Health checks",
+                "Cache servers",
+                "Static website hosting"
+              ],
+              "question": "How does Route 53 help improve application availability?",
+              "explanation": "Route 53 helps improve application availability through health checks, which monitor the status of resources and automatically reroute traffic to healthy endpoints if any failures are detected.",
+              "correctIndex": 1
+            },
+            {
+              "options": [
+                "To verify DNS record accuracy",
+                "To monitor the uptime and performance of endpoints",
+                "To evaluate the search engine ranking",
+                "To manage billing processes"
+              ],
+              "question": "What is the function of a health check in Route 53?",
+              "explanation": "Health checks in Route 53 monitor the availability and performance of specified endpoints, ensuring that user traffic is directed only to those that are operational.",
+              "correctIndex": 1
+            },
+            {
+              "options": [
+                "Routes users to the nearest geographical server",
+                "Routes users to the server with the fastest response time",
+                "Routes traffic based on server load",
+                "Routes users to a randomly selected server"
+              ],
+              "question": "Which of the following best describes 'latency-based routing' in Route 53?",
+              "explanation": "Latency-based routing in Route 53 directs user requests to the server that can provide the lowest latency, i.e., the fastest response time.",
+              "correctIndex": 1
+            },
+            {
+              "options": [
+                "They support any record type",
+                "They can point to AWS resources without using an IP address",
+                "They are less secure than traditional CNAME records",
+                "They do not support routing policies"
+              ],
+              "question": "What is a benefit of using Alias records in Route 53?",
+              "explanation": "Alias records in Route 53 allow users to point domain names directly to AWS resources without the need for an IP address, simplifying resource management.",
+              "correctIndex": 1
+            },
+            {
+              "options": [
+                "1",
+                "5",
+                "10",
+                "Unlimited"
+              ],
+              "question": "What is the maximum number of health checks that can be associated with a Route 53 resource?",
+              "explanation": "Route 53 allows an 'unlimited' number of health checks to be associated with a particular resource, enhancing the monitoring and reliability of applications.",
+              "correctIndex": 3
+            },
+            {
+              "options": [
+                "Ability to manage data center operations globally",
+                "Global DNS server architecture",
+                "Reduced latency through local caching",
+                "Free domain registration"
+              ],
+              "question": "What is Route 53’s primary advantage in a global context?",
+              "explanation": "Route 53's primary advantage is its global DNS server architecture, which helps provide reliable DNS service worldwide.",
+              "correctIndex": 1
+            },
+            {
+              "options": [
+                "Using the AWS Management Console only",
+                "Through API or SDK",
+                "Manually editing DNS records",
+                "Using third-party tools"
+              ],
+              "question": "How can users automate DNS record management in Route 53?",
+              "explanation": "Users can automate DNS record management in Route 53 using the AWS API or SDK, which allows for programmatic interactions to create, update, and delete records efficiently.",
+              "correctIndex": 1
+            }
+          ]
+        },
+        "sourceIds": [
+          "cmxdby3dc0003bkihqr8hodd8"
+        ],
+        "status": "READY",
+        "metadata": {
+          "generatedAt": "2026-12-07T13:53:16.353Z"
+        },
+        "createdAt": "2026-12-07T13:52:59.173Z",
+        "updatedAt": "2026-12-07T13:53:16.353Z"
+      }
+    }
+  },
+  {
+    "name": "get artifact FLASHCARDS (READY)",
+    "request": {
+      "method": "GET",
+      "path": "/api/workspaces/ws-fixture-temp/artifacts/cmxdbymtc0005bkih8thunj6t",
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "id": "cmxdbymtc0005bkih8thunj6t",
+        "workspaceId": "ws-fixture-temp",
+        "type": "FLASHCARDS",
+        "title": "Flashcards · 7/12/2026",
+        "content": {
+          "cards": [
+            {
+              "back": "Route 53 is a scalable and highly available Domain Name System (DNS) web service offered by AWS.",
+              "front": "What is Route 53?"
+            },
+            {
+              "back": "Route 53 performs domain registration, DNS routing, and health checking of resources.",
+              "front": "What are the primary functions of Route 53?"
+            },
+            {
+              "back": "Route 53 enables traffic management through routing policies like Simple, Weighted, Latency, and Geolocation.",
+              "front": "How does Route 53 enable traffic management?"
+            },
+            {
+              "back": "Health checks are used to monitor the health of resources and to route traffic only to healthy endpoints.",
+              "front": "What is the purpose of health checks in Route 53?"
+            },
+            {
+              "back": "DNS records are entries in the DNS database that provide information about a domain and its associated resources.",
+              "front": "What are DNS records?"
+            },
+            {
+              "back": "Route 53 supports various DNS record types including A, AAAA, CNAME, MX, and TXT records.",
+              "front": "What types of DNS records can be created in Route 53?"
+            },
+            {
+              "back": "A hosted zone is a container for records that belong to a particular domain.",
+              "front": "What is a hosted zone in Route 53?"
+            },
+            {
+              "back": "Domain registration in Route 53 allows users to purchase and manage their domain names directly through AWS.",
+              "front": "What is the purpose of domain registration in Route 53?"
+            },
+            {
+              "back": "DNS failover in Route 53 automatically directs traffic to an alternate resource when the primary resource is unhealthy.",
+              "front": "What is DNS failover and how does Route 53 implement it?"
+            },
+            {
+              "back": "Latency-based routing directs users to the AWS endpoint that provides the lowest latency, improving the speed of access.",
+              "front": "Explain what latency-based routing is in Route 53."
+            }
+          ]
+        },
+        "sourceIds": [
+          "cmxdby3dc0003bkihqr8hodd8"
+        ],
+        "status": "READY",
+        "metadata": {
+          "generatedAt": "2026-12-07T13:53:05.629Z"
+        },
+        "createdAt": "2026-12-07T13:52:59.136Z",
+        "updatedAt": "2026-12-07T13:53:05.629Z"
+      }
+    }
+  }
+]

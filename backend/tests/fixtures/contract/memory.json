@@ -1,0 +1,270 @@
+[
+  {
+    "name": "list",
+    "request": {
+      "method": "GET",
+      "path": "/api/memories",
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": [
+        {
+          "id": "mem-1",
+          "memory": "<redacted learned memory text>",
+          "createdAt": "2026-12-07T05:41:11-08:00",
+          "updatedAt": "2026-12-07T05:41:17-08:00",
+          "metadata": {
+            "source": "learned",
+            "conversationId": "cmxdbj6190000bkihc5fcqooi",
+            "workspaceId": "4264261f-eb60-453a-869b-85a69dffbd13",
+            "attributed_to": "assistant"
+          },
+          "categories": [
+            "technology"
+          ],
+          "source": "learned"
+        },
+        {
+          "id": "mem-2",
+          "memory": "<redacted learned memory text>",
+          "createdAt": "2026-10-18T05:34:39-07:00",
+          "updatedAt": "2026-10-18T05:34:46-07:00",
+          "metadata": {
+            "source": "learned",
+            "conversationId": "cmvdt56nr00063wih5og5fbv9",
+            "workspaceId": "f4fb2a07-325b-48da-a34e-99398363eadc"
+          },
+          "categories": [
+            "professional_details",
+            "technology"
+          ],
+          "source": "learned"
+        }
+      ]
+    }
+  },
+  {
+    "name": "search",
+    "request": {
+      "method": "GET",
+      "path": "/api/memories/search?q=short",
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": [
+        {
+          "id": "mem-1",
+          "memory": "fixture memory: prefers short answers",
+          "createdAt": "2026-12-07T13:41:30.141139+00:00",
+          "updatedAt": "2026-12-07T13:41:30.141146+00:00",
+          "metadata": {
+            "source": "manual"
+          },
+          "categories": [],
+          "source": "manual"
+        },
+        {
+          "id": "mem-2",
+          "memory": "<redacted learned memory text>",
+          "createdAt": "2026-10-18T12:34:39+00:00",
+          "updatedAt": "2026-10-18T12:34:48.054143+00:00",
+          "metadata": {
+            "source": "learned",
+            "workspaceId": "f4fb2a07-325b-48da-a34e-99398363eadc",
+            "conversationId": "cmvdt56nr00063wih5og5fbv9"
+          },
+          "categories": [
+            "professional_details",
+            "technology"
+          ],
+          "source": "learned"
+        },
+        {
+          "id": "mem-3",
+          "memory": "<redacted learned memory text>",
+          "createdAt": "2026-12-07T13:41:11+00:00",
+          "updatedAt": "2026-12-07T13:41:17.925529+00:00",
+          "metadata": {
+            "source": "learned",
+            "workspaceId": "4264261f-eb60-453a-869b-85a69dffbd13",
+            "attributed_to": "assistant",
+            "conversationId": "cmxdbj6190000bkihc5fcqooi"
+          },
+          "categories": [
+            "technology"
+          ],
+          "source": "learned"
+        }
+      ]
+    }
+  },
+  {
+    "name": "search missing q",
+    "request": {
+      "method": "GET",
+      "path": "/api/memories/search",
+      "body": null
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "error": "Validation failed",
+        "details": {
+          "q": [
+            "Invalid input: expected string, received undefined"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "name": "create (memory IS saved, but server returns 500: Mem0 returns no record at once)",
+    "request": {
+      "method": "POST",
+      "path": "/api/memories",
+      "body": {
+        "memory": "fixture memory: prefers short answers"
+      }
+    },
+    "response": {
+      "status": 500,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "error": "Internal server error"
+      }
+    }
+  },
+  {
+    "name": "create validation error",
+    "request": {
+      "method": "POST",
+      "path": "/api/memories",
+      "body": {}
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "error": "Validation failed",
+        "details": {
+          "memory": [
+            "Invalid input: expected string, received undefined"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "name": "get by id",
+    "request": {
+      "method": "GET",
+      "path": "/api/memories/{memoryId}",
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "id": "mem-fixture",
+        "memory": "fixture memory: prefers short answers",
+        "createdAt": "2026-12-07T05:41:30.108312-08:00",
+        "updatedAt": "2026-12-07T05:41:31.852336-08:00",
+        "metadata": {
+          "source": "manual"
+        },
+        "categories": [
+          "user_preferences"
+        ],
+        "source": "manual"
+      }
+    }
+  },
+  {
+    "name": "update (memory IS updated, but server returns 500)",
+    "request": {
+      "method": "PATCH",
+      "path": "/api/memories/{memoryId}",
+      "body": {
+        "memory": "fixture memory: prefers very short answers"
+      }
+    },
+    "response": {
+      "status": 500,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "error": "Internal server error"
+      }
+    }
+  },
+  {
+    "name": "update validation error",
+    "request": {
+      "method": "PATCH",
+      "path": "/api/memories/{memoryId}",
+      "body": {}
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "error": "Validation failed",
+        "details": {
+          "memory": [
+            "Invalid input: expected string, received undefined"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "name": "delete",
+    "request": {
+      "method": "DELETE",
+      "path": "/api/memories/{memoryId}",
+      "body": null
+    },
+    "response": {
+      "status": 204,
+      "headers": {},
+      "body": null
+    }
+  },
+  {
+    "name": "get after delete (500, not 404)",
+    "request": {
+      "method": "GET",
+      "path": "/api/memories/{memoryId}",
+      "body": null
+    },
+    "response": {
+      "status": 500,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "error": "Internal server error"
+      }
+    }
+  }
+]
