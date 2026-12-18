@@ -8,6 +8,7 @@ import tempfile
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal, Self
+from urllib.parse import urlparse
 
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -15,6 +16,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 AppEnv = Literal["local", "test", "production"]
 
 _INSECURE_SECRET = "change-me-in-production"  # noqa: S105
+_LOCAL_HOSTS = {None, "localhost", "127.0.0.1", "::1", "0.0.0.0"}  # noqa: S104
 
 
 class Settings(BaseSettings):
@@ -33,7 +35,7 @@ class Settings(BaseSettings):
     host: str = "127.0.0.1"
     port: int = 8080
     log_level: str = "INFO"
-    client_url: str = "http://localhost:3000"
+    client_url: str = "http://localhost:3001"
 
     # --- Database ---
     database_url: str = "postgresql+asyncpg://nexusmind:nexusmind@localhost:5432/nexusmind"
@@ -111,6 +113,11 @@ class Settings(BaseSettings):
     def is_production(self) -> bool:
         return self.app_env == "production"
 
+    @property
+    def cookie_secure(self) -> bool:
+        """Secure cookies only in production (browsers allow plain http on localhost in dev)."""
+        return self.is_production
+
 
 class LocalSettings(Settings):
     """Local development. Friendly defaults."""
@@ -149,6 +156,10 @@ class ProductionSettings(Settings):
             problems.append("PINECONE_API_KEY is required")
         if "localhost" in self.database_url:
             problems.append("DATABASE_URL must not point to localhost")
+        for name, url in (("AUTH_URL", self.auth_url), ("CLIENT_URL", self.client_url)):
+            parsed = urlparse(url)
+            if parsed.scheme != "https" or parsed.hostname in _LOCAL_HOSTS:
+                problems.append(f"{name} must be a public https URL")
         if problems:
             raise ValueError("Invalid production settings: " + "; ".join(problems))
         return self
