@@ -13,7 +13,14 @@ from nexusmind.core.config import (
 def _clean(monkeypatch: pytest.MonkeyPatch) -> None:
     get_settings.cache_clear()
     monkeypatch.chdir("tests")  # no .env file is picked up from the project root
-    for key in ("APP_ENV", "AUTH_SECRET", "DATABASE_URL", "OPENAI_API_KEY"):
+    for key in (
+        "APP_ENV",
+        "AUTH_SECRET",
+        "DATABASE_URL",
+        "OPENAI_API_KEY",
+        "AUTH_URL",
+        "CLIENT_URL",
+    ):
         monkeypatch.delenv(key, raising=False)
 
 
@@ -45,7 +52,7 @@ def test_production_rejects_unsafe_defaults(monkeypatch: pytest.MonkeyPatch) -> 
     assert "AUTH_SECRET" in str(exc.value)
 
 
-def test_production_accepts_valid_values(monkeypatch: pytest.MonkeyPatch) -> None:
+def _valid_production_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("APP_ENV", "production")
     monkeypatch.setenv("AUTH_SECRET", "x" * 40)
     monkeypatch.setenv("GOOGLE_CLIENT_ID", "id")
@@ -53,6 +60,31 @@ def test_production_accepts_valid_values(monkeypatch: pytest.MonkeyPatch) -> Non
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
     monkeypatch.setenv("PINECONE_API_KEY", "pc-test")
     monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg://u:p@db.example.com/nexusmind")
+    monkeypatch.setenv("AUTH_URL", "https://api.example.com")
+    monkeypatch.setenv("CLIENT_URL", "https://app.example.com")
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("AUTH_URL", "http://localhost:8081"),
+        ("CLIENT_URL", "http://localhost:3001"),
+        ("AUTH_URL", "http://127.0.0.1:8081"),
+        ("CLIENT_URL", "http://app.example.com"),
+    ],
+)
+def test_production_rejects_local_or_plain_http_urls(
+    monkeypatch: pytest.MonkeyPatch, key: str, value: str
+) -> None:
+    _valid_production_env(monkeypatch)
+    monkeypatch.setenv(key, value)
+    with pytest.raises(ValidationError) as exc:
+        get_settings()
+    assert key in str(exc.value)
+
+
+def test_production_accepts_https_public_urls(monkeypatch: pytest.MonkeyPatch) -> None:
+    _valid_production_env(monkeypatch)
     assert isinstance(get_settings(), ProductionSettings)
 
 

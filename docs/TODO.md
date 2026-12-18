@@ -11,7 +11,9 @@ Task checklist for the FastAPI rebuild. Each phase has its tasks, how to check t
 - Pass the exit checkpoint before starting the next phase.
 - No commit or push without approval.
 
-**Current status:** Phase 1 coded. Waiting on: Docker manual check, first GitHub CI run.
+**Current status:** Phase 1 done. Phase 2 done. Phase 1 and 2 audit done (2026-12-18): 5 fixes, stack rebuilt and healthy. Next: Phase 3 (Workspaces), starting with the Pydantic models and `GET /api/workspaces`.
+
+**Resume here:** backend tests were at 143 passing. Run `uv run pytest -q` in `backend/` before starting. Docker stack: `docker compose up --build --wait` in `backend/` after code changes. Pending your manual check of the audit fixes: cancel on the Google screen should show "Sign-in was cancelled." Uncommitted: all Phase 2 work and audit fixes, plus client files changed by `npm install` and `next dev` (kept on purpose).
 
 ---
 
@@ -69,14 +71,14 @@ Task checklist for the FastAPI rebuild. Each phase has its tasks, how to check t
 - [x] Service layout
   - [x] One package, two entry points: `api` and `worker`
   - [x] Shared models, settings and clients in the package
-- [ ] Docker
-  - [ ] Multi-stage Dockerfile, non-root user, one image for `api` and `worker`
-  - [ ] `docker-compose.yml`: `api`, `worker`, Kafka (KRaft), Redis, Postgres
-  - [ ] Healthchecks for each service
-  - [ ] One-command start with a seed demo workspace
-- [ ] CI
-  - [ ] GitHub Actions: lint, type check, pytest
-  - [ ] Dependency audit (`pip-audit`) and `uv sync --frozen`
+- [x] Docker
+  - [x] Multi-stage Dockerfile, non-root user, one image for `api` and `worker`
+  - [x] `docker-compose.yml`: `api`, `worker`, Kafka (KRaft), Redis, Postgres
+  - [x] Healthchecks for each service
+  - [x] One-command start with a seed demo workspace
+- [x] CI
+  - [x] GitHub Actions: lint, type check, pytest
+  - [x] Dependency audit (`pip-audit`) and `uv sync --frozen`
 
 **Manual check** (run from `backend/`)
 
@@ -96,39 +98,39 @@ Task checklist for the FastAPI rebuild. Each phase has its tasks, how to check t
 
 **Exit checkpoint**
 
-- [ ] `docker compose up` starts the API and worker with a healthy `/health`
-- [ ] CI passes on GitHub
+- [x] `docker compose up` starts the API and worker with a healthy `/health`
+- [x] CI passes on GitHub
 
 ---
 
 ## Phase 2: Authentication and Users
 
-- [ ] Session design
-  - [ ] Signed httpOnly, Secure, SameSite cookie
-  - [ ] Session table or signed token store, with expiry and rotation
-- [ ] Google OAuth with Authlib
-  - [ ] Login route, callback route, logout route
-  - [ ] Map Google profile to the `users` table
-  - [ ] `users` table includes `token_usage` (lifetime quota counter, default 0)
-- [ ] Better Auth compatible endpoints (client uses only `useSession`, `signIn.social`, `signOut`)
-  - [ ] `GET /api/auth/get-session` returns the `{ session, user }` shape `useSession` expects, or `null`
-  - [ ] `POST /api/auth/sign-in/social` with `{ provider: "google", callbackURL }` returns the redirect URL
-  - [ ] `GET /api/auth/callback/google` sets the cookie, then redirects to `callbackURL`
-  - [ ] `POST /api/auth/sign-out` clears the session
-  - [ ] Check the exact request and response shapes against the `better-auth` 1.6 client before coding
-  - [ ] Keep the callback path `/api/auth/callback/google` so the Google Cloud OAuth settings stay unchanged (see `docs/OLD_VERSION_NOTES.md` section 16)
-- [ ] CORS for local dev: allow `CLIENT_URL` with credentials (client calls `localhost:8080` cross-origin), and expose `X-Conversation-Id`
-- [ ] Dependencies
-  - [ ] `get_current_user` using `Annotated[User, Depends(get_current_user)]`
-  - [ ] `require_auth` for protected routers
-  - [ ] Workspace ownership check as a reusable dependency
-- [ ] Users
-  - [ ] `GET /api/user/quota` (per-user token quota)
-- [ ] Tests
-  - [ ] Auth flow with a mocked Google provider
-  - [ ] Access denied for another user's workspace
+- [x] Session design
+  - [x] Signed httpOnly, Secure, SameSite cookie (signing and cookie flags; flags applied in the routes)
+  - [x] Session table or signed token store, with expiry and rotation
+- [x] Google OAuth with Authlib
+  - [x] Login route, callback route, logout route
+  - [x] Map Google profile to the `users` table
+  - [x] `users` table includes `token_usage` (lifetime quota counter, default 0)
+- [x] Better Auth compatible endpoints (client uses only `useSession`, `signIn.social`, `signOut`)
+  - [x] `GET /api/auth/get-session` returns the `{ session, user }` shape `useSession` expects, or `null`
+  - [x] `POST /api/auth/sign-in/social` with `{ provider: "google", callbackURL }` returns the redirect URL
+  - [x] `GET /api/auth/callback/google` sets the cookie, then redirects to `callbackURL`
+  - [x] `POST /api/auth/sign-out` clears the session
+  - [x] Check the exact request and response shapes against the `better-auth` 1.6 client before coding
+  - [x] Keep the callback path `/api/auth/callback/google` so the Google Cloud OAuth settings stay unchanged (see `docs/OLD_VERSION_NOTES.md` section 16)
+- [x] CORS for local dev: allow `CLIENT_URL` with credentials (client calls `localhost:8080` cross-origin), and expose `X-Conversation-Id`
+- [x] Dependencies
+  - [x] `get_current_user` using `Annotated[User, Depends(get_current_user)]`
+  - [x] `require_auth` for protected routers
+  - [x] Workspace ownership check as a reusable dependency
+- [x] Users
+  - [x] `GET /api/user/quota` (per-user token quota)
+- [x] Tests
+  - [x] Auth flow with a mocked Google provider
+  - [x] Access denied for another user's workspace (tested on a test route; real workspace routes come in Phase 3)
 
-**Exit checkpoint:** [ ] the Next.js login works against the FastAPI backend without client code changes.
+**Exit checkpoint:** [x] the Next.js login works against the FastAPI backend without client code changes (only the `NEXT_PUBLIC_API_URL` env var was set in `client/.env.local`).
 
 ---
 

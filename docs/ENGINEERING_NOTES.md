@@ -2,7 +2,7 @@
 
 Reference details for the FastAPI rebuild. The task checklist lives in `TODO.md`. Old app behaviour lives in `OLD_VERSION_NOTES.md`.
 
-Last updated: 2026-12-12 (end of Phase 1).
+Last updated: 2026-12-18 (end of Phase 2, plus the Phase 1 and 2 audit fixes). Resume at Phase 3 (Workspaces).
 
 ---
 
@@ -182,12 +182,34 @@ LiteLLM gotchas found:
 
 ---
 
+### 5.9 Phase 2 Authentication (done)
+
+- Files: `auth/sessions.py` (cookie and session rows), `auth/google.py` (Authlib client), `auth/routes.py` (Better Auth compatible routes), `auth/deps.py` (`CurrentUser`, `require_auth`, `OwnedWorkspace`), `api/routers/user.py` (quota).
+- Session cookie: `better-auth.session_token`, value `<random token>.<HMAC-SHA256 signature>`, signed with `AUTH_SECRET`. Flags: HttpOnly, SameSite=Lax, path `/`, Secure only in production (`cookie_secure`).
+- The `session` table stores the SHA-256 hash of the token, never the raw token. Each sign-in creates a new row and revokes the old one. Sign-out deletes the row. Lifetime is `SESSION_TTL_SECONDS` (default 7 days).
+- Expired rows are not deleted yet. A cleanup job is a later task.
+- Google OAuth: Authlib 1.9.11 (pinned; 1.9.12 skipped because it is too new and only changes OAuth 1). Callback path stays `/api/auth/callback/google`, built from `AUTH_URL`. Only verified Google emails are accepted. Users are matched by the Google account first, then by email. The `account` row links the Google subject.
+- Authlib needs a session for the OAuth state. Starlette's `SessionMiddleware` holds only that state, in a 10-minute cookie named `nexusmind_oauth`. Login sessions do not use it.
+- Login redirect target must stay on `CLIENT_URL`. Anything else falls back to `CLIENT_URL`.
+- `get-session` returns HTTP 200 with a `null` body when signed out (Better Auth behaviour), `cache-control: no-store`, and millisecond UTC timestamps.
+- Errors: 401 `{"error": "Unauthorized"}`. Foreign or missing workspace: 404 `{"error": "Workspace not found"}`.
+- OAuth errors go to the client's `errorCallbackURL` (default `CLIENT_URL/sign-in`, must stay on `CLIENT_URL`) with `?error=access_denied` (user cancelled) or `?error=oauth_callback_error` (any other failure, including an unverified email or a profile without `sub` or `email`). The reason is logged. These are the codes `client/app/sign-in/page.tsx` shows.
+- A callback with no OAuth state redirects to `AUTH_URL/api/auth/error?error=state_not_found` (contract fixture). `GET /api/auth/error` then sends the browser to `CLIENT_URL/sign-in?error=<code>`. Codes that are not `[a-z_]` become `oauth_callback_error`.
+- First login inserts the user in a savepoint. If two first logins race, the second one reuses the existing row instead of returning 500.
+- `ProductionSettings` rejects `AUTH_URL` or `CLIENT_URL` that is not public https (localhost, 127.0.0.1, plain http).
+- Quota: `{usage, limit, isExhausted}`, with `isExhausted = usage >= limit`.
+- Local ports: the API runs on 8081 in the Phase 2 test setup. The client needs `NEXT_PUBLIC_API_URL=http://localhost:8081` in `client/.env.local`. Google's authorized redirect URIs must include `http://localhost:8081/api/auth/callback/google`.
+- Tests: 143 passing after the Phase 1 and 2 audit fixes (2026-12-18). Google and Better Auth flows run against a fake Google client with SQLite, with no network.
+
 ## 6. Open Risks and Known Gaps
 
 | Item | Status | Action |
 | --- | --- | --- |
 | `orjson 3.13.0` advisories PYSEC-2026-4403 to 4406 | No fixed release exists. Comes from `pinecone`. Ignored by ID in the CI audit. | Remove the ignores and bump the lock when orjson is fixed. Check before Phase 4 sends user text to Pinecone. |
-| CI on Linux | Checks ran on Windows only | First GitHub run proves it |
 | 500 responses lack `X-Request-ID` | Known | Phase 7 |
 | Error message wording differs from zod | Shape matches | Accept, or align in Phase 8 contract tests |
 | Image size 907 MB | Accepted | Optional later: remove `litellm/proxy` (about 70 MB), CI build cache, Trivy scan |
+| Expired `session` rows are never deleted | Known | Add a cleanup job (Phase 4 worker timer or Phase 8) |
+| Google redirect URI for port 8081 | Manual | Keep `http://localhost:8081/api/auth/callback/google` in the Google Cloud OAuth client |
+| `client/.env.local` sets `NEXT_PUBLIC_API_URL=http://localhost:8081` | Manual | Remove this line in Phase 8 when the Next.js rewrite is in place |
+| Docker image must be rebuilt after code changes | Process | Run `docker compose up --build --wait` in `backend/` |
