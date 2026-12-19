@@ -28,7 +28,7 @@ def make_settings(**kwargs: object) -> TestSettings:
 def test_model_order_and_fallback_config() -> None:
     router = build_router(make_settings())
     assert [m["model_name"] for m in router.registry().all()] == [PRIMARY, BACKUP]
-    assert router.fallbacks == [{PRIMARY: [BACKUP]}]
+    assert router.settings().fallbacks == [{PRIMARY: [BACKUP]}]
 
 
 def test_settings_reach_the_router() -> None:
@@ -46,7 +46,7 @@ def test_each_model_gets_its_provider_key() -> None:
 def test_model_without_key_is_skipped() -> None:
     router = build_router(make_settings(anthropic_api_key=SecretStr("")))
     assert [m["model_name"] for m in router.registry().all()] == [PRIMARY]
-    assert not router.fallbacks
+    assert not router.settings().fallbacks
 
 
 def test_no_usable_model_raises() -> None:
