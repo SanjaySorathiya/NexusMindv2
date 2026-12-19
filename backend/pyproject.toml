@@ -53,6 +53,11 @@ packages = ["nexusmind"]
 testpaths = ["tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
+# Hide warnings raised inside third-party libraries only. Warnings from our code still show.
+filterwarnings = [
+    "ignore::DeprecationWarning:langchain_litellm.*",
+    "ignore:.*ReadOnly.*:UserWarning:pydantic.*",
+]
 
 [dependency-groups]
 dev = [

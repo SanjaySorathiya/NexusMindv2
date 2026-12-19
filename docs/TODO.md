@@ -11,9 +11,9 @@ Task checklist for the FastAPI rebuild. Each phase has its tasks, how to check t
 - Pass the exit checkpoint before starting the next phase.
 - No commit or push without approval.
 
-**Current status:** Phase 1 done. Phase 2 done. Phase 1 and 2 audit done (2026-12-18): 5 fixes, stack rebuilt and healthy. Next: Phase 3 (Workspaces), starting with the Pydantic models and `GET /api/workspaces`.
+**Current status:** Phases 0 to 3 done. Phase 3 (Workspaces) verified by hand on 2026-12-19. Next: Phase 4 (Sources and Ingestion Pipeline), starting with 4.1 source endpoints.
 
-**Resume here:** backend tests were at 143 passing. Run `uv run pytest -q` in `backend/` before starting. Docker stack: `docker compose up --build --wait` in `backend/` after code changes. Pending your manual check of the audit fixes: cancel on the Google screen should show "Sign-in was cancelled." Uncommitted: all Phase 2 work and audit fixes, plus client files changed by `npm install` and `next dev` (kept on purpose).
+**Resume here:** backend tests are at 176 passing with no warnings. Run `uv run pytest -q` in `backend/` before starting. Docker stack: `docker compose up --build --wait` in `backend/` after code changes. Uncommitted: all Phase 3 work (workspaces feature, tests, warning fixes in `tests/test_llm_gateway.py` and `pyproject.toml`) and these doc updates. Commit only after approval.
 
 ---
 
@@ -136,16 +136,26 @@ Task checklist for the FastAPI rebuild. Each phase has its tasks, how to check t
 
 ## Phase 3: Workspaces
 
-- [ ] Pydantic v2 request and response models (`from_attributes=True`)
-- [ ] Endpoints
-  - [ ] `GET /api/workspaces`
-  - [ ] `POST /api/workspaces`
-  - [ ] `GET /api/workspaces/{workspace_id}`
-  - [ ] `PATCH /api/workspaces/{workspace_id}`
-  - [ ] `DELETE /api/workspaces/{workspace_id}` (also delete its Pinecone namespace)
-- [ ] Tests for each endpoint, including ownership checks
+- [x] Pydantic v2 request and response models (`from_attributes=True`)
+- [x] Endpoints
+  - [x] `GET /api/workspaces`
+  - [x] `POST /api/workspaces`
+  - [x] `GET /api/workspaces/{workspace_id}`
+  - [x] `PATCH /api/workspaces/{workspace_id}`
+  - [x] `DELETE /api/workspaces/{workspace_id}` (also delete its Pinecone namespace)
+- [x] Tests for each endpoint, including ownership checks
+- [x] Extra: hide third-party test warnings, fix our own `router.fallbacks` deprecation
 
-**Exit checkpoint:** [ ] workspace endpoints match the fixtures from Phase 0.
+**Manual check** (run from `backend/`)
+
+| Task | Command or action | Expect |
+| --- | --- | --- |
+| Tests | `uv run pytest -q` | `176 passed`, no warnings |
+| Auth guard | `curl -i localhost:8081/api/workspaces` | 401 `{"error":"Unauthorized"}` |
+| Client | Sign in, then list, create, open, edit, delete a workspace | All work; a title of only spaces shows a validation error; a deleted workspace shows not found |
+| Database | `docker compose exec postgres psql -U nexusmind -c "select id, title, default_model from workspace;"` | Rows match the client |
+
+**Exit checkpoint:** [x] workspace endpoints match the fixtures from Phase 0 (contract test in `tests/test_workspaces.py`).
 
 ---
 

@@ -2,7 +2,7 @@
 
 Reference details for the FastAPI rebuild. The task checklist lives in `TODO.md`. Old app behaviour lives in `OLD_VERSION_NOTES.md`.
 
-Last updated: 2026-12-18 (end of Phase 2, plus the Phase 1 and 2 audit fixes). Resume at Phase 3 (Workspaces).
+Last updated: 2026-12-19 (end of Phase 3, Workspaces). Resume at Phase 4 (Sources and Ingestion Pipeline).
 
 ---
 
@@ -201,13 +201,26 @@ LiteLLM gotchas found:
 - Local ports: the API runs on 8081 in the Phase 2 test setup. The client needs `NEXT_PUBLIC_API_URL=http://localhost:8081` in `client/.env.local`. Google's authorized redirect URIs must include `http://localhost:8081/api/auth/callback/google`.
 - Tests: 143 passing after the Phase 1 and 2 audit fixes (2026-12-18). Google and Better Auth flows run against a fake Google client with SQLite, with no network.
 
+### 5.10 Phase 3 Workspaces (done)
+
+- Files: `workspaces/schemas.py` (request and response models), `workspaces/service.py` (database and Pinecone), `workspaces/routes.py` (5 routes, router `require_auth`). Ownership uses `OwnedWorkspace` from Phase 2.
+- Rules match the old zod schema: strings trimmed, `title` 1 to 120, `description` max 500, `icon` max 8, `defaultModel` `gpt-4o-mini` or `gpt-4o` (DB default `gpt-4o-mini`). Unknown keys ignored. Explicit `null` rejected (zod `.optional()` does the same). Empty PATCH returns 400 `{"error":"Validation failed","details":{}}`.
+- Validation messages use Pydantic wording. Only the shape matches zod (decision 2026-12-19).
+- Response: camelCase fields `id, title, description, icon, defaultModel, createdAt, updatedAt`, no `userId`. Dates in JS `toISOString()` format (`2026-11-18T09:07:10.258Z`), via `to_js_iso`.
+- List order: `updatedAt` desc. Create 201, delete 204 with an empty body. Missing or foreign workspace: 404 `{"error":"Workspace not found"}`.
+- Delete: Pinecone namespace first (`Index(PINECONE_INDEX).delete(delete_all=True, namespace=workspace_id)` in a thread), then the row. Child rows go by `ON DELETE CASCADE`. Pinecone is best effort: a missing namespace (404) counts as done, other errors are logged and the delete still succeeds (decision 2026-12-19, same as old server).
+- Tests: 176 passing, no warnings. `tests/test_workspaces.py` has 33 tests, including a contract test against `fixtures/contract/workspaces.json` and a fake Pinecone client. Third-party warnings (`langchain_litellm` deprecations, `pydantic` ReadOnly notes) are filtered in `pyproject.toml`; warnings from our code still show.
+
 ## 6. Open Risks and Known Gaps
 
 | Item | Status | Action |
 | --- | --- | --- |
 | `orjson 3.13.0` advisories PYSEC-2026-4403 to 4406 | No fixed release exists. Comes from `pinecone`. Ignored by ID in the CI audit. | Remove the ignores and bump the lock when orjson is fixed. Check before Phase 4 sends user text to Pinecone. |
 | 500 responses lack `X-Request-ID` | Known | Phase 7 |
-| Error message wording differs from zod | Shape matches | Accept, or align in Phase 8 contract tests |
+| Error message wording differs from zod | Shape matches. Phase 3 decision: keep Pydantic wording | Accept, or align in Phase 8 contract tests |
+| Pinecone delete on workspace delete is best effort | A failure leaves orphan vectors (logged) | Optional later: retry job in the worker |
+| `langchain_litellm` uses deprecated LiteLLM `Router` attributes (warnings filtered) | Works today | Check on each LiteLLM or `langchain-litellm` upgrade; `test_forced_primary_failure_falls_back` guards it |
+| Test settings pick up local `.env` values (seen: Pinecone index name) | Harmless so far | Check that `TestSettings` ignores `.env` |
 | Image size 907 MB | Accepted | Optional later: remove `litellm/proxy` (about 70 MB), CI build cache, Trivy scan |
 | Expired `session` rows are never deleted | Known | Add a cleanup job (Phase 4 worker timer or Phase 8) |
 | Google redirect URI for port 8081 | Manual | Keep `http://localhost:8081/api/auth/callback/google` in the Google Cloud OAuth client |
