@@ -2,7 +2,7 @@
 
 Reference details for the FastAPI rebuild. The task checklist lives in `TODO.md`. Old app behaviour lives in `OLD_VERSION_NOTES.md`.
 
-Last updated: 2026-12-19 (end of Phase 3, Workspaces). Resume at Phase 4 (Sources and Ingestion Pipeline).
+Last updated: 2026-12-20 (Phase 4 in progress: 4.1 built, waiting for the manual check). Resume at the 4.1 manual check in `TODO.md`, then 4.2.
 
 ---
 
@@ -27,7 +27,7 @@ Target roles: AI Engineer, Forward Deployed Engineer. Priority is speed: build p
 | Google sign-in | Authlib (Google OAuth) in FastAPI |
 | Auth API shape | Mimic the Better Auth endpoints the client uses, so `client/lib/auth-client.ts` stays unchanged |
 | RAG tuning | Token-based chunks, top-k about 20, keep the best 5 to 8, multi-provider models (not strict parity) |
-| Retrieval | Hybrid search (Pinecone dense plus sparse) and a Jina reranker |
+| Retrieval | Hybrid search (Pinecone dense plus sparse) and a Jina reranker. Two indexes: dense `nexusmindv2` and sparse `nexusmindv2-sparse`, merged in code (decision 2026-12-20). Sparse vectors from the hosted `pinecone-sparse-english-v0`. |
 | Embeddings | OpenAI by default, Jina embeddings as a setting. Index dimension follows the chosen model. |
 | API base | Same `/api/...` routes, via Next.js rewrite (same origin) |
 | Vector DB | Pinecone, one namespace per workspace |
@@ -39,7 +39,7 @@ Target roles: AI Engineer, Forward Deployed Engineer. Priority is speed: build p
 | Memory | Mem0 (Python SDK) |
 | Web search | Tavily (opt-in) |
 | Other services | Firecrawl, Cloudinary, OpenAI (Python SDKs) |
-| Connector | Google Drive (one connector) |
+| Connector | Google Drive (one connector), moved to Phase 11 (decision 2026-12-20) |
 | Observability | OpenTelemetry, Langfuse and Logfire |
 | Evals | Ragas |
 | Security | OWASP Top 10 checklist, SAST and SCA in CI |
@@ -70,7 +70,7 @@ New endpoints (not in the old app):
 
 | Group | Endpoints |
 | --- | --- |
-| Google Drive source | `POST /api/workspaces/:workspaceId/sources/google-drive` |
+| Google Drive source (Phase 11) | `POST /api/workspaces/:workspaceId/sources/google-drive` |
 | GDPR | `GET /api/user/export`, `DELETE /api/user` |
 
 Contract fixtures: `backend/tests/fixtures/contract/` (see its `README.md`).
@@ -211,6 +211,36 @@ LiteLLM gotchas found:
 - Delete: Pinecone namespace first (`Index(PINECONE_INDEX).delete(delete_all=True, namespace=workspace_id)` in a thread), then the row. Child rows go by `ON DELETE CASCADE`. Pinecone is best effort: a missing namespace (404) counts as done, other errors are logged and the delete still succeeds (decision 2026-12-19, same as old server).
 - Tests: 176 passing, no warnings. `tests/test_workspaces.py` has 33 tests, including a contract test against `fixtures/contract/workspaces.json` and a fake Pinecone client. Third-party warnings (`langchain_litellm` deprecations, `pydantic` ReadOnly notes) are filtered in `pyproject.toml`; warnings from our code still show.
 
+### 5.11 Phase 4 Sources and Ingestion (in progress)
+
+Decisions (2026-12-20):
+
+| Item | Decision |
+| --- | --- |
+| Website and YouTube | The request only validates and saves a PENDING source (201). The worker fetches the text. The old server did it inside the request (old issue 8). Errors show as FAILED with `processingError`. |
+| PDF | Text is still extracted in the request, so scanned PDFs get 400 before Cloudinary |
+| Embedding tokens | Tracked in metadata and logs, not charged to the user quota (same as the old app) |
+| Pinecone | Two indexes (dense plus sparse), see section 2 |
+| Google Drive | Moved to Phase 11 |
+| Chunking (planned) | tiktoken, about 600 tokens, about 12% overlap, chunks never cross a PDF page |
+| Kafka retries (planned) | 3 tries with backoff 1, 2, 4 s, then a dead-letter topic |
+| Reaper (planned) | Also deletes expired `session` rows |
+
+4.1 Source endpoints (built, not yet checked by hand):
+
+- Files: `sources/schemas.py`, `sources/service.py`, `sources/routes.py`, `sources/storage.py` (Cloudinary), `core/quota.py` (`ensure_quota`), `core/schemas.py` (shared `InputModel`, `to_js_iso`, `field_errors_of`), `events/` (topic names, `publish_json`), `ingestion/extractors/pdf.py` (pypdf).
+- New dependencies: `pypdf>=7.4.2` (latest on purpose: almost every release has security limits for malformed PDFs), `cloudinary>=1.48.0`, `python-multipart>=0.0.37`. Cloudinary has no type stubs (mypy override).
+- Messages and codes match the old server: `Source not found` (404), `Invalid query parameters` (400 on a bad filter), `PDF file is required`, `Only PDF files are allowed`, `File too large`, scanned PDF message, both retry messages, 402 quota body.
+- List: newest `createdAt` first. `q` matches title or content, case-insensitive, LIKE wildcards escaped. `type` accepts the 5 old types only (not `GOOGLE_DRIVE`).
+- PDF: form parsed by hand (`max_files=1`), `Content-Length` checked before the body is read, 4 MB limit, `%PDF-` magic bytes, NUL characters removed (Postgres rejects them). Broken file: 400 `Could not read this PDF file`. Password-protected: 400. Metadata same as the old server (`fileUrl`, `fileName`, `fileSize`, `publicId`, `resourceType`, `pageCount`, `pages`).
+- Website: `http` or `https` only (SSRF guard). Missing `FIRECRAWL_API_KEY` gives 400 at once. Without a title, the URL is the title and `metadata.autoTitle` is true, so the worker can replace it with the page title. `content` is null on create.
+- YouTube: the video id is checked in the request (same URL patterns as the old server). Default title `YouTube: <id>`.
+- Event: topic `source.created`, key = source id, body `{eventId, occurredAt, sourceId, workspaceId}`. Sent after the row is committed. If Kafka refuses it, the source becomes FAILED with `Could not start processing. Please retry.`
+- Retry: refused for READY or PROCESSING. Deletes old chunk rows, removes `processingError`, sets PENDING, publishes again. Returns 200.
+- Delete and bulk delete: rows go, chunks by cascade, PDF files are deleted from Cloudinary (best effort). Bulk delete checks every id first: one missing id means 404 and nothing deleted (the old server deleted part of the list). Pinecone vector delete comes in 4.4.
+- Tests: SQLite test engine now turns on foreign keys (`tests/auth_helpers.py`), so cascades run as on Postgres. `tests/pdf_helpers.py` builds small PDFs in memory.
+- Smoke-tested on the Docker stack (Postgres, Kafka): filters, `%` escaping, bulk delete rules, one Kafka event per created source.
+
 ## 6. Open Risks and Known Gaps
 
 | Item | Status | Action |
@@ -222,7 +252,10 @@ LiteLLM gotchas found:
 | `langchain_litellm` uses deprecated LiteLLM `Router` attributes (warnings filtered) | Works today | Check on each LiteLLM or `langchain-litellm` upgrade; `test_forced_primary_failure_falls_back` guards it |
 | Test settings pick up local `.env` values (seen: Pinecone index name) | Harmless so far | Check that `TestSettings` ignores `.env` |
 | Image size 907 MB | Accepted | Optional later: remove `litellm/proxy` (about 70 MB), CI build cache, Trivy scan |
-| Expired `session` rows are never deleted | Known | Add a cleanup job (Phase 4 worker timer or Phase 8) |
+| Expired `session` rows are never deleted | Known | Planned in the Phase 4.5 reaper |
+| New sources stay PENDING | Expected until the worker (4.5). The client keeps polling for up to 20 minutes. | Build 4.5 |
+| Upload body size without `Content-Length` (chunked) is still spooled to disk before the 4 MB check | Known | Body size limit middleware in Phase 8 |
+| `FIRECRAWL_API_KEY` and Cloudinary keys missing in `backend/.env` | User side | Add them before the 4.1 manual check |
 | Google redirect URI for port 8081 | Manual | Keep `http://localhost:8081/api/auth/callback/google` in the Google Cloud OAuth client |
 | `client/.env.local` sets `NEXT_PUBLIC_API_URL=http://localhost:8081` | Manual | Remove this line in Phase 8 when the Next.js rewrite is in place |
 | Docker image must be rebuilt after code changes | Process | Run `docker compose up --build --wait` in `backend/` |

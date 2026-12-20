@@ -11,9 +11,15 @@ Task checklist for the FastAPI rebuild. Each phase has its tasks, how to check t
 - Pass the exit checkpoint before starting the next phase.
 - No commit or push without approval.
 
-**Current status:** Phases 0 to 3 done. Phase 3 (Workspaces) verified by hand on 2026-12-19. Next: Phase 4 (Sources and Ingestion Pipeline), starting with 4.1 source endpoints.
+**Current status:** Phases 0 to 3 done (Phase 3 committed as `P3 done`). Phase 4 in progress: 4.1 source endpoints are built and tested (2026-12-20), waiting for the manual check. Boxes stay unticked until then.
 
-**Resume here:** backend tests are at 176 passing with no warnings. Run `uv run pytest -q` in `backend/` before starting. Docker stack: `docker compose up --build --wait` in `backend/` after code changes. Uncommitted: all Phase 3 work (workspaces feature, tests, warning fixes in `tests/test_llm_gateway.py` and `pyproject.toml`) and these doc updates. Commit only after approval.
+**Resume here:**
+
+1. Run `uv run pytest -q` in `backend/`: expect `251 passed`, no warnings.
+2. User side: add `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` and `FIRECRAWL_API_KEY` to `backend/.env`, then `docker compose up --build --wait`.
+3. Run the 4.1 manual check below. After it passes, tick 4.1 and start 4.2.
+4. User side before 4.4: Pinecone setup (two indexes, see 4.4).
+5. Uncommitted: all 4.1 work and these doc updates. Commit only after approval.
 
 ---
 
@@ -172,10 +178,29 @@ Task checklist for the FastAPI rebuild. Each phase has its tasks, how to check t
 - [ ] `POST /api/workspaces/{id}/sources/pdf` (`UploadFile`, size limit)
 - [ ] `POST /api/workspaces/{id}/sources/website`
 - [ ] `POST /api/workspaces/{id}/sources/youtube`
-- [ ] `POST /api/workspaces/{id}/sources/google-drive` (new)
+- ~~`POST /api/workspaces/{id}/sources/google-drive` (new)~~ moved to Phase 11 (decision 2026-12-20: the client has no Drive UI, the old app never had it)
 - [ ] `POST /api/workspaces/{id}/sources/bulk-delete`
 - [ ] `POST /api/workspaces/{id}/sources/{sourceId}/retry`
 - [ ] `DELETE /api/workspaces/{id}/sources/{sourceId}`
+
+Built 2026-12-20, not yet checked by hand. Files: `sources/` (schemas, service, routes, storage), `core/quota.py`, `core/schemas.py`, `events/` (topics, producer), `ingestion/extractors/pdf.py`. Tests: `tests/test_sources.py`, `tests/test_pdf_extractor.py`.
+
+**Manual check 4.1** (run from `backend/`)
+
+| # | Step | Expect |
+| --- | --- | --- |
+| 1 | `uv run pytest -q` | `251 passed` |
+| 2 | `curl -i localhost:8081/api/workspaces/x/sources` | 401 `{"error":"Unauthorized"}` |
+| 3 | Client: sign in, open a workspace | Sources panel loads |
+| 4 | Add a Text and a Markdown source | Both show as PENDING (they stay PENDING until the worker in 4.5) |
+| 5 | Type in the source search box | List filters by title or content |
+| 6 | Upload a normal PDF | Created, title from the file name |
+| 7 | Upload a scanned PDF, a non-PDF, a file over 4 MB | "Scanned PDF not supported...", "Only PDF files are allowed", "File too large" |
+| 8 | Add a YouTube link, title blank | Title `YouTube: <video id>` |
+| 9 | Add a website, title blank | Title is the URL (no Firecrawl key: "Firecrawl is not configured on the server") |
+| 10 | Delete one source, bulk delete several | Gone from the list |
+| 11 | `docker compose exec postgres psql -U nexusmind -c "select title, type, status from source;"` | Rows match the UI |
+| 12 | `docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic source.created --from-beginning --timeout-ms 5000` | One JSON event per created source |
 
 ### 4.2 Extractors
 
@@ -183,10 +208,7 @@ Task checklist for the FastAPI rebuild. Each phase has its tasks, how to check t
 - [ ] Website extraction with the Firecrawl Python SDK
 - [ ] YouTube transcript extraction (Python transcript library)
 - [ ] Text and Markdown input
-- [ ] Google Drive connector (new)
-  - [ ] Read-only Drive scope, separate from sign-in scope
-  - [ ] Import a Google Doc or a PDF from Drive as a source
-  - [ ] Store the connector token encrypted, delete it when the user is deleted (see Phase 8 GDPR)
+- ~~Google Drive connector~~ moved to Phase 11 (decision 2026-12-20)
 
 ### 4.3 Chunking and embeddings
 
@@ -195,12 +217,13 @@ Task checklist for the FastAPI rebuild. Each phase has its tasks, how to check t
   - [ ] OpenAI embeddings by default
   - [ ] Jina embeddings behind a setting
   - [ ] Pinecone index dimension follows the chosen model (fresh index, no migration)
-- [ ] Token counting for cost tracking
+- [ ] Token counting for cost tracking (stored in source metadata and logs, not charged to the user quota, decision 2026-12-20)
 
 ### 4.4 Vector store
 
+- [ ] User side first: in the Pinecone console, check the dense index `nexusmindv2` (Dense, 1536, cosine, AWS `us-east-1`, no integrated model) and create the sparse index `nexusmindv2-sparse` (Sparse, dotproduct, AWS `us-east-1`, no integrated model). Do not touch the v1 index `nexusmind`. Add `PINECONE_SPARSE_INDEX=nexusmindv2-sparse` to `backend/.env`.
 - [ ] Pinecone client wrapper
-- [ ] Upsert dense and sparse vectors (for hybrid search in Phase 5)
+- [ ] Upsert dense and sparse vectors (for hybrid search in Phase 5), into two indexes (decision 2026-12-20), sparse values from the hosted model `pinecone-sparse-english-v0`
 - [ ] Upsert with metadata: `workspace_id`, `source_id`, `page`, `chunk_index`
 - [ ] Delete vectors by `source_id` before re-indexing
 - [ ] Delete Pinecone vectors when a source is deleted, both single and bulk delete (the old version only removed the Postgres rows, see `docs/OLD_VERSION_NOTES.md` issue 16)
@@ -225,7 +248,7 @@ Task checklist for the FastAPI rebuild. Each phase has its tasks, how to check t
 - [ ] Checkpointer with `langgraph-checkpoint-postgres`
 - [ ] Failure path that marks the source as failed and keeps the error
 
-**Exit checkpoint:** [ ] uploading a PDF, website, YouTube link, Drive file or text source produces indexed chunks through Kafka, and a failed job can be retried.
+**Exit checkpoint:** [ ] uploading a PDF, website, YouTube link or text source produces indexed chunks through Kafka, and a failed job can be retried.
 
 ---
 
@@ -422,6 +445,11 @@ Task checklist for the FastAPI rebuild. Each phase has its tasks, how to check t
 
 These are out of scope for the first release. Start only after Phase 10.
 
+- [ ] Google Drive connector (moved from Phase 4)
+  - [ ] Read-only Drive scope, separate from sign-in scope
+  - [ ] Import a Google Doc or a PDF from Drive as a source (`POST /api/workspaces/{id}/sources/google-drive`)
+  - [ ] Store the connector token encrypted, delete it when the user is deleted
+  - [ ] "Import from Drive" option in the client Add source dialog
 - [ ] More connectors (Notion, Confluence)
 - [ ] Multi-provider LLM switching in the UI
 - [ ] Split `worker` into more services if load needs it
