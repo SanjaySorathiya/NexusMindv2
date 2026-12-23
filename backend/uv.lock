@@ -324,6 +324,20 @@ wheels = [
 ]
 
 [[package]]
+name = "cloudinary"
+version = "1.48.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "certifi" },
+    { name = "six" },
+    { name = "urllib3" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/b4/59/19e5b4d43e6004b99125099a2e87cff73f52073c48ffb6922eb8936eb8e1/cloudinary-1.48.0.tar.gz", hash = "sha256:9277a56585f5c86ac3f1d356137f597cd0d30ebcc8090275081781d00ea47ad9", size = 241269, upload-time = "2026-12-10T13:46:43.788Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/c6/99/35fa597739d16e893512857a696dc34daf0628013cf31cc8470fc17dfc7a/cloudinary-1.48.0-py3-none-any.whl", hash = "sha256:83da14e26d8a2fcf395618c9a4c1c2e7a7808b3321e70d5f06284bc74e91283a", size = 199710, upload-time = "2026-12-10T13:46:42.745Z" },
+]
+
+[[package]]
 name = "colorama"
 version = "0.4.6"
 source = { registry = "https://pypi.org/simple" }
@@ -388,6 +402,15 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/e3/73/6503028a2105194d139a463e6b9c5586ace65ba6fb8120852e444a1a1c15/cryptography-51.0.1-pp312-pypy312_pp80-manylinux_2_34_aarch64.whl", hash = "sha256:113c0b44fd338759c34f3abeb13e702f1eafba3208ab17657a837871ce6be955", size = 4841127, upload-time = "2026-12-04T04:10:33.062Z" },
     { url = "https://files.pythonhosted.org/packages/76/4c/828e5e5b73593ed694896aaaa5ee532883529090932f6e1704169b56da0b/cryptography-51.0.1-pp312-pypy312_pp80-manylinux_2_34_x86_64.whl", hash = "sha256:1f4ade0139eedcecb3777744c75b200b1886ca5d039f817030f5b6f49fdc40b8", size = 4878349, upload-time = "2026-12-04T04:10:34.726Z" },
     { url = "https://files.pythonhosted.org/packages/e5/b7/c528a77e13748c9cca7c23a270e5bd7400ef3697cf0951b768ffab254d3a/cryptography-51.0.1-pp312-pypy312_pp80-win_amd64.whl", hash = "sha256:8d0835ab911560fe3f05a7788962702100bdc7a0673448f9079fe1daf5218a80", size = 3930455, upload-time = "2026-12-04T04:10:36.457Z" },
+]
+
+[[package]]
+name = "defusedxml"
+version = "0.7.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/0f/d5/c66da9b79e5bdb124974bfe172b4daf3c984ebd9c2a06e2b8a4dc7331c72/defusedxml-0.7.1.tar.gz", hash = "sha256:1bb3032db185915b62d7c6209c5a8792be6a32ab2fedacc84e01b52c51aa3e69", size = 75520, upload-time = "2021-03-08T10:59:26.269Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/07/6c/aa3f2f849e01cb6a001cd8554a88d4c77c5c1a31c95bdf1cf9301e6d9ef4/defusedxml-0.7.1-py2.py3-none-any.whl", hash = "sha256:a352e7e428770286cc899e2542b6cdaedb2b4953ff269a210103ec58f6198a61", size = 25604, upload-time = "2021-03-08T10:59:24.45Z" },
 ]
 
 [[package]]
@@ -456,6 +479,25 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/62/2b/b397e0df0d9245c76d36a1cf494542bf4740cdfef8ffa9740cf7021e296d/filelock-4.5.1.tar.gz", hash = "sha256:12898bdcbcf55f9e8aaca891edb9d8005cec14e6526e5f8e76d35046e168d405", size = 766204, upload-time = "2026-12-11T17:50:56.656Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/44/5d/bbfbb4081910aea682908901ccceb34158e6bc97f575c75e9841b4037946/filelock-4.5.1-py3-none-any.whl", hash = "sha256:45cc800b5371a30a688357e39462584ea36dfacc1409aa6e9fc384de395922aa", size = 249241, upload-time = "2026-12-11T17:50:54.995Z" },
+]
+
+[[package]]
+name = "firecrawl-py"
+version = "4.63.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "aiohttp" },
+    { name = "certifi" },
+    { name = "httpx" },
+    { name = "nest-asyncio" },
+    { name = "pydantic" },
+    { name = "python-dotenv" },
+    { name = "requests" },
+    { name = "websockets" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/1c/90/9715a48b89b507ac0e191e020a6b36ee3a17628108f6cb7d46f620a6eeb9/firecrawl_py-4.63.0.tar.gz", hash = "sha256:f32115a77bb029f9fa753af728e84a31939c07c023efb1a0e532a2511ac942a7", size = 175683, upload-time = "2026-12-17T16:29:31.587Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/fd/55/d486f677b8285e92a1a27968b8ec424f68ecb14358147ce4f8a417c60ac4/firecrawl_py-4.63.0-py3-none-any.whl", hash = "sha256:57d37dfd702447f9c7fe49ecd1e02d86a78f40d32fb1ae3b40fc63f9cf51932c", size = 190390, upload-time = "2026-12-17T16:29:29.56Z" },
 ]
 
 [[package]]
@@ -877,6 +919,18 @@ wheels = [
 ]
 
 [[package]]
+name = "langchain-text-splitters"
+version = "1.2.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "langchain-core" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/90/52/bf954839dd1ed651caaca7bd3f8e855d9cf86adf9e9a3b3d5805c6e1298d/langchain_text_splitters-1.2.0.tar.gz", hash = "sha256:b1910bc42bc4b708411f0df009b7f1b6fdcc96e52f0847f6a5a5c70deec4b91f", size = 270318, upload-time = "2026-11-23T16:11:27.511Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/42/fa/fe89d3109248e51890bd7839ee24576728b4aed7deb61a9f7afe57d7f381/langchain_text_splitters-1.2.0-py3-none-any.whl", hash = "sha256:be4e5b288ee7cd5c20c47f540cb359732cb2c83980ce4bab34120f63d1e40f76", size = 38211, upload-time = "2026-11-23T16:11:26.483Z" },
+]
+
+[[package]]
 name = "langsmith"
 version = "0.16.12"
 source = { registry = "https://pypi.org/simple" }
@@ -1143,6 +1197,15 @@ wheels = [
 ]
 
 [[package]]
+name = "nest-asyncio"
+version = "1.6.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/83/f8/51569ac65d696c8ecbee95938f89d4abf00f47d58d48f6fbabfe8f0baefe/nest_asyncio-1.6.0.tar.gz", hash = "sha256:6f172d5449aca15afd6c646851f4e31e02c598d553a667e38cafa997cfec55fe", size = 7418, upload-time = "2024-01-21T14:25:19.227Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a0/c4/c2971a3ba4c6103a3d10c4b0f24f461ddc027f0f09763220cf35ca1401b3/nest_asyncio-1.6.0-py3-none-any.whl", hash = "sha256:87af6efd6b5e897c81050477ef65c62e2b2f35d51703cae01aff2905b1852e1c", size = 5195, upload-time = "2024-01-21T14:25:17.223Z" },
+]
+
+[[package]]
 name = "nexusmind"
 version = "0.1.0"
 source = { editable = "." }
@@ -1151,16 +1214,23 @@ dependencies = [
     { name = "alembic" },
     { name = "asyncpg" },
     { name = "authlib" },
+    { name = "cloudinary" },
     { name = "fastapi" },
+    { name = "firecrawl-py" },
     { name = "httpx" },
     { name = "itsdangerous" },
     { name = "langchain-litellm" },
+    { name = "langchain-text-splitters" },
     { name = "litellm" },
     { name = "pinecone" },
     { name = "pydantic-settings" },
+    { name = "pypdf" },
+    { name = "python-multipart" },
     { name = "redis" },
     { name = "sqlalchemy", extra = ["asyncio"] },
+    { name = "tiktoken" },
     { name = "uvicorn", extra = ["standard"] },
+    { name = "youtube-transcript-api" },
 ]
 
 [package.dev-dependencies]
@@ -1180,16 +1250,23 @@ requires-dist = [
     { name = "alembic", specifier = ">=1.20.1" },
     { name = "asyncpg", specifier = ">=0.32.0" },
     { name = "authlib", specifier = "==1.9.11" },
+    { name = "cloudinary", specifier = ">=1.48.0" },
     { name = "fastapi", specifier = ">=0.167.0" },
+    { name = "firecrawl-py", specifier = ">=4.63.0" },
     { name = "httpx", specifier = ">=0.29.0" },
     { name = "itsdangerous", specifier = "==2.2.0" },
     { name = "langchain-litellm", specifier = "==0.12.0" },
+    { name = "langchain-text-splitters", specifier = ">=1.2.0" },
     { name = "litellm", specifier = "==1.111.1" },
     { name = "pinecone", specifier = ">=10.3.0" },
     { name = "pydantic-settings", specifier = ">=2.16.4" },
+    { name = "pypdf", specifier = ">=7.4.2" },
+    { name = "python-multipart", specifier = ">=0.0.37" },
     { name = "redis", specifier = ">=8.2.0" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = "==2.1.9" },
+    { name = "tiktoken", specifier = ">=0.14.0" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.56.0" },
+    { name = "youtube-transcript-api", specifier = ">=1.2.6" },
 ]
 
 [package.metadata.requires-dev]
@@ -1417,6 +1494,15 @@ crypto = [
 ]
 
 [[package]]
+name = "pypdf"
+version = "7.4.2"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/34/eb/29d0fc2724ebf0d78be78e6d3f48b2eb3bb44440136b666a0becc2ce99b9/pypdf-7.4.2.tar.gz", hash = "sha256:f1051628b0743fbbb547b7d2a2cfac8a66dafd038605502b8a0f5fd815ce9f59", size = 7301874, upload-time = "2026-12-19T09:25:11.256Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/22/9e/d1dfa9f3fe72390050fff365c34137aab93f9d46771046fdd33ba0281ada/pypdf-7.4.2-py3-none-any.whl", hash = "sha256:50c057d2928b337757944aff50d9da4f72666381f9f94f3684f490f1380bd3f7", size = 441183, upload-time = "2026-12-19T09:25:08.781Z" },
+]
+
+[[package]]
 name = "pytest"
 version = "9.2.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1468,11 +1554,11 @@ wheels = [
 
 [[package]]
 name = "python-multipart"
-version = "0.0.34"
+version = "0.0.37"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/7e/c0/c753d487a83d873f6946cee6cbc26cea3fe59a476ad0de99a14938a2fbd8/python_multipart-0.0.34.tar.gz", hash = "sha256:b998ae90ca6e1e363261ce2e0e230281b8af53867b757970abd69ee9edcd843a", size = 52456, upload-time = "2026-11-16T10:40:38.261Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/fa/17/7e96d50b03f937bdd5702269da3c680d4fcd483f29d7caa6a38696332743/python_multipart-0.0.37.tar.gz", hash = "sha256:fb853e2f2e160cd6139a296c638bb656ab78c5fd37ae07b73e50801b7d936808", size = 57044, upload-time = "2026-12-18T14:58:26.201Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/f5/0e/090c52b122d8ec5fa37942c1410fea9cf04ce98bca0c84dde7f0aa11594d/python_multipart-0.0.34-py3-none-any.whl", hash = "sha256:ebacd224bd686eee2f9aa1066a657affe07435a185834e05e5235e2e59173e91", size = 32585, upload-time = "2026-11-16T10:40:37.119Z" },
+    { url = "https://files.pythonhosted.org/packages/ba/0c/7cac656d268ae5b1c7626759d5481e1235656c6dfd21db32d0c8cdd9f066/python_multipart-0.0.37-py3-none-any.whl", hash = "sha256:d5b93904aa435d764f9fe8136daf870671aeaba51655be8c1112131bfe8369cd", size = 33830, upload-time = "2026-12-18T14:58:25Z" },
 ]
 
 [[package]]
@@ -2026,6 +2112,19 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/bb/cc/51a7b4abf4ac593b8e7eb3794b28e5a35ae26eed8bc04787628d215af82f/yarl-1.25.1-cp312-cp312-win_amd64.whl", hash = "sha256:7d575b54cb3863ef9bc290ea4b009999d55dc237326131e4853cf33e888fee03", size = 102593, upload-time = "2026-09-15T19:31:33.329Z" },
     { url = "https://files.pythonhosted.org/packages/9d/21/0941a6b93a58b59a1ec75e5333bf06929b671309c43c0cd201c172d9c39f/yarl-1.25.1-cp312-cp312-win_arm64.whl", hash = "sha256:bc3ac7bf569f6b64dad04dd7808c7872dae8a97df657856eac05e9b7e3614a85", size = 97697, upload-time = "2026-09-15T19:31:35.855Z" },
     { url = "https://files.pythonhosted.org/packages/54/22/318c7980066769c6bcd9221ed2248294f5698811da099013098c670565ed/yarl-1.25.1-py3-none-any.whl", hash = "sha256:681c758b0490f9e96b78e5fa8e8dc6e648e9185bb6eaebe73183c33ea0c445f3", size = 63617, upload-time = "2026-09-15T19:34:59.616Z" },
+]
+
+[[package]]
+name = "youtube-transcript-api"
+version = "1.2.6"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "defusedxml" },
+    { name = "requests" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/fa/40/ef192655a268084853b2f196b5770e97566c7ada51864a2a303f06ca6585/youtube_transcript_api-1.2.6.tar.gz", hash = "sha256:5a31850bdf394ef3679c0356d681053e6f96d79fd93febdb9c8e32e69bd741a1", size = 471285, upload-time = "2026-12-03T12:10:49.685Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/22/7f/97ecdc6b79c12e0291382b925e228cbb654b3c4b4fffd6b391afe7fcb893/youtube_transcript_api-1.2.6-py3-none-any.whl", hash = "sha256:64d7229a1804cb217dc968e5388d178db59adb92c091867eb4b86f0a845d4fd5", size = 486277, upload-time = "2026-12-03T12:10:48.57Z" },
 ]
 
 [[package]]

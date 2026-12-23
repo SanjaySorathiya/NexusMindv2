@@ -8,6 +8,7 @@ from authlib.integrations.base_client import OAuthError
 from fastapi import APIRouter
 from fastapi.responses import RedirectResponse
 from fastapi.testclient import TestClient
+from sqlalchemy import event
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from nexusmind.api.app import create_app
@@ -60,6 +61,12 @@ class FakeGoogle:
 
 async def sqlite_resources(settings: Any) -> AppResources:
     engine = create_engine("sqlite+aiosqlite://")
+
+    # SQLite ignores foreign keys unless asked, so ON DELETE CASCADE would not run.
+    @event.listens_for(engine.sync_engine, "connect")
+    def _enable_foreign_keys(dbapi_connection: Any, _record: Any) -> None:
+        dbapi_connection.execute("PRAGMA foreign_keys=ON")
+
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     return AppResources(db_engine=engine, db_session_factory=create_session_factory(engine))

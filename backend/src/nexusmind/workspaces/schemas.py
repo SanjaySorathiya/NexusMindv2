@@ -1,17 +1,21 @@
 """Workspace request and response models. Rules match the old zod schema."""
 
-from datetime import UTC, datetime
-from typing import Annotated, Any, Literal, Self
+from datetime import datetime
+from typing import Annotated, Literal, Self
 
 from pydantic import (
     BaseModel,
     ConfigDict,
     StringConstraints,
     field_serializer,
-    field_validator,
     model_validator,
 )
 from pydantic.alias_generators import to_camel
+
+from nexusmind.core.schemas import InputModel as _Input
+from nexusmind.core.schemas import to_js_iso
+
+__all__ = ["CHAT_MODELS", "WorkspaceCreate", "WorkspaceOut", "WorkspaceUpdate", "to_js_iso"]
 
 CHAT_MODELS = ("gpt-4o-mini", "gpt-4o")
 ChatModel = Literal["gpt-4o-mini", "gpt-4o"]
@@ -19,27 +23,6 @@ ChatModel = Literal["gpt-4o-mini", "gpt-4o"]
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 Description = Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]
 Icon = Annotated[str, StringConstraints(strip_whitespace=True, max_length=8)]
-
-
-def to_js_iso(value: datetime) -> str:
-    """Format like JS `Date.toISOString()`: milliseconds and `Z`. Naive values are UTC."""
-    if value.tzinfo is None:
-        value = value.replace(tzinfo=UTC)
-    return value.astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
-
-
-class _Input(BaseModel):
-    """camelCase in JSON. Unknown keys are ignored, as zod does."""
-
-    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
-
-    @field_validator("*", mode="before")
-    @classmethod
-    def _no_null(cls, value: Any) -> Any:
-        # zod `.optional()` accepts a missing key but not null. Missing keys skip this check.
-        if value is None:
-            raise ValueError("Expected a value, received null")
-        return value
 
 
 class WorkspaceCreate(_Input):
