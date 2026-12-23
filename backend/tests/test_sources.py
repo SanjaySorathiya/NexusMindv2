@@ -1,6 +1,7 @@
 """Source endpoints (task 4.1): CRUD, validation, quota, PDF upload, Kafka event, contract."""
 
 import json
+import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -203,6 +204,7 @@ def test_foreign_workspace_is_not_found(client: TestClient) -> None:
 def test_list_is_empty_then_newest_first(client: TestClient, ws: str) -> None:
     assert client.get(_base(ws)).json() == []
     first = _text(client, ws, title="first")
+    time.sleep(0.02)  # Windows clock ticks about every 15 ms; keep the two times apart
     second = _text(client, ws, title="second")
     ids = [s["id"] for s in client.get(_base(ws)).json()]
     assert ids == [second["id"], first["id"]]

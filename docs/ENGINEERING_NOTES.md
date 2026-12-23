@@ -2,7 +2,7 @@
 
 Reference details for the FastAPI rebuild. The task checklist lives in `TODO.md`. Old app behaviour lives in `OLD_VERSION_NOTES.md`.
 
-Last updated: 2026-12-20 (Phase 4 in progress: 4.1 built, waiting for the manual check). Resume at the 4.1 manual check in `TODO.md`, then 4.2.
+Last updated: 2026-12-23 (Phase 4 in progress: 4.1, 4.2 and 4.3 done, manual checks passed). Resume at 4.4 in `TODO.md`.
 
 ---
 
@@ -222,11 +222,11 @@ Decisions (2026-12-20):
 | Embedding tokens | Tracked in metadata and logs, not charged to the user quota (same as the old app) |
 | Pinecone | Two indexes (dense plus sparse), see section 2 |
 | Google Drive | Moved to Phase 11 |
-| Chunking (planned) | tiktoken, about 600 tokens, about 12% overlap, chunks never cross a PDF page |
+| Chunking | tiktoken, max 600 tokens, up to 72 overlap (12%), chunks never cross a PDF page |
 | Kafka retries (planned) | 3 tries with backoff 1, 2, 4 s, then a dead-letter topic |
 | Reaper (planned) | Also deletes expired `session` rows |
 
-4.1 Source endpoints (built, not yet checked by hand):
+4.1 Source endpoints (done, manual check passed 2026-12-22):
 
 - Files: `sources/schemas.py`, `sources/service.py`, `sources/routes.py`, `sources/storage.py` (Cloudinary), `core/quota.py` (`ensure_quota`), `core/schemas.py` (shared `InputModel`, `to_js_iso`, `field_errors_of`), `events/` (topic names, `publish_json`), `ingestion/extractors/pdf.py` (pypdf).
 - New dependencies: `pypdf>=7.4.2` (latest on purpose: almost every release has security limits for malformed PDFs), `cloudinary>=1.48.0`, `python-multipart>=0.0.37`. Cloudinary has no type stubs (mypy override).
@@ -240,6 +240,28 @@ Decisions (2026-12-20):
 - Delete and bulk delete: rows go, chunks by cascade, PDF files are deleted from Cloudinary (best effort). Bulk delete checks every id first: one missing id means 404 and nothing deleted (the old server deleted part of the list). Pinecone vector delete comes in 4.4.
 - Tests: SQLite test engine now turns on foreign keys (`tests/auth_helpers.py`), so cascades run as on Postgres. `tests/pdf_helpers.py` builds small PDFs in memory.
 - Smoke-tested on the Docker stack (Postgres, Kafka): filters, `%` escaping, bulk delete rules, one Kafka event per created source.
+
+4.2 Extractors (done, manual check passed 2026-12-22):
+
+- Decisions (2026-12-22): YouTube language is English first, else any transcript (manual before auto-generated). Transcript cap stays 60,000 characters. No YouTube proxy setting for now (cloud IP blocks are a Phase 9 concern).
+- New dependencies: `firecrawl-py>=4.63.0` (no type hints, mypy override), `youtube-transcript-api>=1.2.6`.
+- `extract_source(source, settings)` in `ingestion/extract.py` returns `ExtractedContent(text, pages, title, metadata)`. PDF uses the pages stored at upload (no Cloudinary download). Website returns the page title only when `autoTitle` is true, plus `sourceUrl`. YouTube adds `transcriptLanguage`, `transcriptGenerated`, `transcriptTruncated`.
+- Every failure raises `ExtractionError` (a 400 `BadRequestError`) with a safe message. It becomes `processingError` in the worker. Real SDK errors are only logged.
+- Firecrawl: `AsyncFirecrawl.scrape(url, formats=["markdown"], only_main_content=True, timeout=60000)`. YouTube runs in a thread (the library uses `requests`).
+- Fix: the source list adds `id` as a tie-breaker. On Windows the clock ticks about every 15 ms, so two sources could get the same `createdAt` and `test_list_is_empty_then_newest_first` failed now and then.
+- Tests: 287 passing. Live check done for YouTube (English auto-generated transcript).
+
+4.3 Chunking and embeddings (done, manual check passed 2026-12-23):
+
+- New dependencies: `langchain-text-splitters>=1.2.0`, `tiktoken>=0.14.0`. Embeddings use `LiteLLMEmbeddings` from `langchain-litellm` (already installed).
+- `chunk_content(ExtractedContent)` in `ingestion/chunking.py` returns `Chunk(index, content, token_count, page)`. Separators in order: paragraph, line, sentence, word, character. The index is global across PDF pages, `page` starts at 1. CPU-bound: call it in a thread.
+- Overlap is made of whole pieces. Neighbour chunks share no text when the last piece (for example a long paragraph) is over 72 tokens.
+- `llm/tokens.py` uses the `cl100k_base` file bundled with LiteLLM, so there is no download (checked in the Docker image with no network). Exact for OpenAI, an estimate for Jina.
+- `create_embedding_model(settings, purpose="document" | "query")` and `embed_texts(model, texts, settings)` in `llm/embeddings.py`. Batches of 50. No fallback model, because vectors from two models cannot share an index.
+- Jina sends the task `retrieval.passage` or `retrieval.query`. Switching needs `EMBEDDING_PROVIDER`, `EMBEDDING_MODEL`, `EMBEDDING_DIMENSION` and `JINA_API_KEY` together, plus a matching index. A model of the wrong provider is refused.
+- A provider error, a missing vector or a wrong vector size raises `EmbeddingError` (safe message). Only the error type is logged, never the text or the key.
+- `EmbeddingResult.metadata` holds `embeddingModel` and `embeddingTokens`. 4.6 saves it to the source.
+- Tests: 313 passing. Live check done with OpenAI (1536 numbers per vector).
 
 ## 6. Open Risks and Known Gaps
 
@@ -255,7 +277,8 @@ Decisions (2026-12-20):
 | Expired `session` rows are never deleted | Known | Planned in the Phase 4.5 reaper |
 | New sources stay PENDING | Expected until the worker (4.5). The client keeps polling for up to 20 minutes. | Build 4.5 |
 | Upload body size without `Content-Length` (chunked) is still spooled to disk before the 4 MB check | Known | Body size limit middleware in Phase 8 |
-| `FIRECRAWL_API_KEY` and Cloudinary keys missing in `backend/.env` | User side | Add them before the 4.1 manual check |
+| Cloudinary PDF link returns 401 when opened | Account setting: Cloudinary blocks public PDF delivery by default. Upload and delete work. Nothing uses the link today (client does not show it, the worker uses stored page text). | Optional: Console > Settings > Security > "Allow delivery of PDF and ZIP files" |
+| A container restart does not reload `backend/.env` | Process (seen 2026-12-21: new keys were empty in `api`) | Use `docker compose up -d --force-recreate api worker` after `.env` changes |
 | Google redirect URI for port 8081 | Manual | Keep `http://localhost:8081/api/auth/callback/google` in the Google Cloud OAuth client |
 | `client/.env.local` sets `NEXT_PUBLIC_API_URL=http://localhost:8081` | Manual | Remove this line in Phase 8 when the Next.js rewrite is in place |
 | Docker image must be rebuilt after code changes | Process | Run `docker compose up --build --wait` in `backend/` |

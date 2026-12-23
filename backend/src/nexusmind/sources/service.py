@@ -30,7 +30,7 @@ async def list_sources(db: AsyncSession, workspace_id: str, query: ListQuery) ->
                 Source.content.icontains(query.q, autoescape=True),
             )
         )
-    rows = await db.execute(stmt.order_by(Source.created_at.desc()))
+    rows = await db.execute(stmt.order_by(Source.created_at.desc(), Source.id.desc()))
     return list(rows.scalars())
 
 

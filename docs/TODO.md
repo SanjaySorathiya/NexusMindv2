@@ -11,15 +11,15 @@ Task checklist for the FastAPI rebuild. Each phase has its tasks, how to check t
 - Pass the exit checkpoint before starting the next phase.
 - No commit or push without approval.
 
-**Current status:** Phases 0 to 3 done (Phase 3 committed as `P3 done`). Phase 4 in progress: 4.1 source endpoints are built and tested (2026-12-20), waiting for the manual check. Boxes stay unticked until then.
+**Current status:** Phases 0 to 3 done (Phase 3 committed as `P3 done`). Phase 4 in progress: 4.1 done (code committed as `P4_1 done`, manual check passed 2026-12-22). 4.2 extractors done (manual check passed 2026-12-22). 4.3 chunking and embeddings done (manual check passed 2026-12-23). Next: 4.4 vector store.
 
 **Resume here:**
 
-1. Run `uv run pytest -q` in `backend/`: expect `251 passed`, no warnings.
-2. User side: add `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` and `FIRECRAWL_API_KEY` to `backend/.env`, then `docker compose up --build --wait`.
-3. Run the 4.1 manual check below. After it passes, tick 4.1 and start 4.2.
-4. User side before 4.4: Pinecone setup (two indexes, see 4.4).
-5. Uncommitted: all 4.1 work and these doc updates. Commit only after approval.
+1. Run `uv run pytest -q` in `backend/`: expect `313 passed`, no warnings.
+2. User side before 4.4: Pinecone setup (two indexes, see the first item of 4.4).
+3. Start 4.4 (vector store).
+4. The user commits and pushes the 4.2 and 4.3 work by hand (check with `git status`).
+5. After code changes, rebuild with `docker compose up -d --build --force-recreate api worker` (a plain restart does not reload `.env`).
 
 ---
 
@@ -169,21 +169,21 @@ Task checklist for the FastAPI rebuild. Each phase has its tasks, how to check t
 
 ### 4.1 Source endpoints
 
-- [ ] `GET /api/workspaces/{id}/sources` with filters `q`, `type`, `status`
-- [ ] `GET /api/workspaces/{id}/sources/{sourceId}`
-- [ ] Quota check on every source create (402 `{ error, details: { usage, limit } }`, default limit 50,000)
-- [ ] PDF: extract text before the Cloudinary upload, reject scanned PDFs (400), 4 MB limit
-- [ ] Retry refused when the source is READY or PROCESSING (400)
-- [ ] `POST /api/workspaces/{id}/sources/text-markdown`
-- [ ] `POST /api/workspaces/{id}/sources/pdf` (`UploadFile`, size limit)
-- [ ] `POST /api/workspaces/{id}/sources/website`
-- [ ] `POST /api/workspaces/{id}/sources/youtube`
+- [x] `GET /api/workspaces/{id}/sources` with filters `q`, `type`, `status`
+- [x] `GET /api/workspaces/{id}/sources/{sourceId}`
+- [x] Quota check on every source create (402 `{ error, details: { usage, limit } }`, default limit 50,000)
+- [x] PDF: extract text before the Cloudinary upload, reject scanned PDFs (400), 4 MB limit
+- [x] Retry refused when the source is READY or PROCESSING (400)
+- [x] `POST /api/workspaces/{id}/sources/text-markdown`
+- [x] `POST /api/workspaces/{id}/sources/pdf` (`UploadFile`, size limit)
+- [x] `POST /api/workspaces/{id}/sources/website`
+- [x] `POST /api/workspaces/{id}/sources/youtube`
 - ~~`POST /api/workspaces/{id}/sources/google-drive` (new)~~ moved to Phase 11 (decision 2026-12-20: the client has no Drive UI, the old app never had it)
-- [ ] `POST /api/workspaces/{id}/sources/bulk-delete`
-- [ ] `POST /api/workspaces/{id}/sources/{sourceId}/retry`
-- [ ] `DELETE /api/workspaces/{id}/sources/{sourceId}`
+- [x] `POST /api/workspaces/{id}/sources/bulk-delete`
+- [x] `POST /api/workspaces/{id}/sources/{sourceId}/retry`
+- [x] `DELETE /api/workspaces/{id}/sources/{sourceId}`
 
-Built 2026-12-20, not yet checked by hand. Files: `sources/` (schemas, service, routes, storage), `core/quota.py`, `core/schemas.py`, `events/` (topics, producer), `ingestion/extractors/pdf.py`. Tests: `tests/test_sources.py`, `tests/test_pdf_extractor.py`.
+Built 2026-12-20, manual check passed 2026-12-22 (Cloudinary upload and delete, Firecrawl key check, Kafka events, database rows). Files: `sources/` (schemas, service, routes, storage), `core/quota.py`, `core/schemas.py`, `events/` (topics, producer), `ingestion/extractors/pdf.py`. Tests: `tests/test_sources.py`, `tests/test_pdf_extractor.py`.
 
 **Manual check 4.1** (run from `backend/`)
 
@@ -204,22 +204,49 @@ Built 2026-12-20, not yet checked by hand. Files: `sources/` (schemas, service, 
 
 ### 4.2 Extractors
 
-- [ ] PDF extraction with pypdf
-- [ ] Website extraction with the Firecrawl Python SDK
-- [ ] YouTube transcript extraction (Python transcript library)
-- [ ] Text and Markdown input
+- [x] PDF extraction with pypdf
+- [x] Website extraction with the Firecrawl Python SDK
+- [x] YouTube transcript extraction (Python transcript library)
+- [x] Text and Markdown input
 - ~~Google Drive connector~~ moved to Phase 11 (decision 2026-12-20)
+
+Built 2026-12-22, manual check passed 2026-12-22. Files: `ingestion/extractors/` (`errors.py`, `text.py`, `website.py`, `youtube.py`), `ingestion/extract.py` (picks the extractor per source type), `scripts/try_extract.py` (dev tool). Tests: `tests/test_extractors.py`. Extractors are not called by the worker yet (that is 4.5 and 4.6).
+
+**Manual check 4.2** (run from `backend/`)
+
+| # | Step | Expect |
+| --- | --- | --- |
+| 1 | `uv run pytest -q` | `287 passed` |
+| 2 | `uv run python scripts/try_extract.py youtube "<video with English captions>"` | `chars` > 0, `transcriptLanguage: 'en'` |
+| 3 | Same with a video that has only non-English captions | Its own language code, for example `hi` |
+| 4 | Same with a video that has no captions | `FAILED: No transcript found for this video` or the disabled message |
+| 5 | `uv run python scripts/try_extract.py website "https://example.com"` (1 Firecrawl credit) | Markdown text, `title: Example Domain` |
+| 6 | `uv run python scripts/try_extract.py pdf <path to a text PDF>` | `pages` matches the PDF |
+| 7 | `uv run python scripts/try_extract.py text "hello"` | `chars: 5` |
 
 ### 4.3 Chunking and embeddings
 
-- [ ] Port `chunking.ts` to Python (about 500 to 800 tokens, 10 to 15% overlap)
-- [ ] Embedding client through LangChain, batched
-  - [ ] OpenAI embeddings by default
-  - [ ] Jina embeddings behind a setting
-  - [ ] Pinecone index dimension follows the chosen model (fresh index, no migration)
-- [ ] Token counting for cost tracking (stored in source metadata and logs, not charged to the user quota, decision 2026-12-20)
+- [x] Port `chunking.ts` to Python (about 500 to 800 tokens, 10 to 15% overlap)
+- [x] Embedding client through LangChain, batched
+  - [x] OpenAI embeddings by default
+  - [x] Jina embeddings behind a setting (tested with fakes only, no live call yet)
+  - [x] Vector size follows `EMBEDDING_DIMENSION` and is checked on every response (the matching index is a 4.4 step)
+- [x] Token counting for cost tracking (logged and returned as source metadata, not charged to the user quota, decision 2026-12-20). Saving it to the source row comes in 4.6.
+
+Built 2026-12-23, manual check passed 2026-12-23. Files: `ingestion/chunking.py`, `llm/tokens.py`, `llm/embeddings.py`, `scripts/try_embed.py` (dev tool). Tests: `tests/test_chunking.py`, `tests/test_embeddings.py`. The worker does not call them yet (that is 4.5 and 4.6).
+
+**Manual check 4.3** (run from `backend/`, steps 2 to 4 use a few OpenAI tokens)
+
+| # | Step | Expect |
+| --- | --- | --- |
+| 1 | `uv run pytest -q` | `313 passed` |
+| 2 | `uv run python scripts/try_embed.py text "hello world"` | `chunks: 1`, 2 tokens, `size 1536` |
+| 3 | `uv run python scripts/try_embed.py pdf <path to a text PDF>` | Each chunk shows its page, none over 600 tokens |
+| 4 | `uv run python scripts/try_embed.py youtube "<video with captions>"` | Many chunks for a long video, `no page` |
 
 ### 4.4 Vector store
+
+**Open decision (found 2026-12-23), settle it before the user step below:** Pinecone now calls the Vectors API legacy and recommends document indexes, where one index holds dense and sparse data. The local index `nmv2local` is a document index with a dense field only. It refuses vector queries, has no sparse field, and its fields cannot be changed. `nexusmindv2` does not exist yet. Proposal: one document index `nexusmindv2` instead of two indexes.
 
 - [ ] User side first: in the Pinecone console, check the dense index `nexusmindv2` (Dense, 1536, cosine, AWS `us-east-1`, no integrated model) and create the sparse index `nexusmindv2-sparse` (Sparse, dotproduct, AWS `us-east-1`, no integrated model). Do not touch the v1 index `nexusmind`. Add `PINECONE_SPARSE_INDEX=nexusmindv2-sparse` to `backend/.env`.
 - [ ] Pinecone client wrapper
