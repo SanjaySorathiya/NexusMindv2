@@ -11,15 +11,14 @@ Task checklist for the FastAPI rebuild. Each phase has its tasks, how to check t
 - Pass the exit checkpoint before starting the next phase.
 - No commit or push without approval.
 
-**Current status:** Phases 0 to 3 done (Phase 3 committed as `P3 done`). Phase 4 in progress: 4.1 done (code committed as `P4_1 done`, manual check passed 2026-12-22). 4.2 extractors done (manual check passed 2026-12-22). 4.3 chunking and embeddings done (manual check passed 2026-12-23). Next: 4.4 vector store.
+**Current status:** Phases 0 to 3 done. Phase 4 in progress: 4.1, 4.2, 4.3 and 4.4 done (4.4 manual check passed 2026-12-24). Next: 4.5 events and worker (Kafka).
 
 **Resume here:**
 
-1. Run `uv run pytest -q` in `backend/`: expect `313 passed`, no warnings.
-2. User side before 4.4: Pinecone setup (two indexes, see the first item of 4.4).
-3. Start 4.4 (vector store).
-4. The user commits and pushes the 4.2 and 4.3 work by hand (check with `git status`).
-5. After code changes, rebuild with `docker compose up -d --build --force-recreate api worker` (a plain restart does not reload `.env`).
+1. Run `uv run pytest -q` in `backend/`: expect `343 passed`, no warnings.
+2. The user commits and pushes the 4.4 work by hand (check with `git status`).
+3. Start 4.5 (events and worker). Already there from 4.1: the producer and the `source.created` event. Planned rules are in `ENGINEERING_NOTES.md` section 5.11.
+4. After code changes, rebuild with `docker compose up -d --build --force-recreate api worker` (a plain restart does not reload `.env`).
 
 ---
 
@@ -246,16 +245,31 @@ Built 2026-12-23, manual check passed 2026-12-23. Files: `ingestion/chunking.py`
 
 ### 4.4 Vector store
 
-**Open decision (found 2026-12-23), settle it before the user step below:** Pinecone now calls the Vectors API legacy and recommends document indexes, where one index holds dense and sparse data. The local index `nmv2local` is a document index with a dense field only. It refuses vector queries, has no sparse field, and its fields cannot be changed. `nexusmindv2` does not exist yet. Proposal: one document index `nexusmindv2` instead of two indexes.
+Decision 2026-12-24: one Pinecone document index (dense plus sparse) instead of two vector indexes. It replaces the decision of 2026-12-20. Local index name: `nmv2local`.
 
-- [ ] User side first: in the Pinecone console, check the dense index `nexusmindv2` (Dense, 1536, cosine, AWS `us-east-1`, no integrated model) and create the sparse index `nexusmindv2-sparse` (Sparse, dotproduct, AWS `us-east-1`, no integrated model). Do not touch the v1 index `nexusmind`. Add `PINECONE_SPARSE_INDEX=nexusmindv2-sparse` to `backend/.env`.
-- [ ] Pinecone client wrapper
-- [ ] Upsert dense and sparse vectors (for hybrid search in Phase 5), into two indexes (decision 2026-12-20), sparse values from the hosted model `pinecone-sparse-english-v0`
-- [ ] Upsert with metadata: `workspace_id`, `source_id`, `page`, `chunk_index`
-- [ ] Delete vectors by `source_id` before re-indexing
-- [ ] Delete Pinecone vectors when a source is deleted, both single and bulk delete (the old version only removed the Postgres rows, see `docs/OLD_VERSION_NOTES.md` issue 16)
-  - [ ] Test: after deleting a source, a query on the workspace returns no chunks from it
-- [ ] Content hash to skip unchanged sources
+- [x] User side: `PINECONE_INDEX=nmv2local` in `backend/.env`, index created with `scripts/create_index.py`. Do not touch the v1 index `nexusmind`.
+- [x] Pinecone client wrapper
+- [x] Upsert dense and sparse data into one index (for hybrid search in Phase 5). Pinecone makes the sparse vectors from the chunk text with `pinecone-sparse-english-v0`.
+- [x] Upsert with metadata: `workspace_id`, `source_id`, `page`, `chunk_index`
+- [x] Delete vectors by `source_id` before re-indexing
+- [x] Delete Pinecone vectors when a source is deleted, both single and bulk delete (the old version only removed the Postgres rows, see `docs/OLD_VERSION_NOTES.md` issue 16)
+  - [x] Test: after deleting a source, a query on the workspace returns no chunks from it (fake index in pytest, real index in `scripts/try_index.py`)
+- [x] Content hash to skip unchanged sources (the functions are ready, the worker calls them in 4.6)
+
+Built and manual check passed 2026-12-24. Files: `vectorstore/` (`index.py`, `store.py`), `ingestion/content_hash.py`, `scripts/create_index.py` (setup), `scripts/try_index.py` (dev tool). Tests: `tests/test_vectorstore.py`, `tests/test_content_hash.py`, `tests/vector_fakes.py`, plus new cases in `tests/test_sources.py` and `tests/test_workspaces.py`. The worker does not save vectors yet (that is 4.6).
+
+**Manual check 4.4** (run from `backend/`, steps 4 and 5 use a few OpenAI tokens)
+
+| # | Step | Expect |
+| --- | --- | --- |
+| 1 | `uv run pytest -q` | `343 passed` |
+| 2 | `uv run python scripts/create_index.py` | `nmv2local: created (dimension 1536)` |
+| 3 | Run step 2 again | `already exists, fields match` |
+| 4 | `uv run python scripts/try_index.py text "Route 53 is the AWS DNS service" "What is Route 53?"` | `saved: 1 chunks`, `#0` in the dense, sparse and hybrid results, then `after delete: no chunks found` |
+| 5 | Same script with `pdf <path to a text PDF> "<question>"` | Up to 3 chunks per search, then `no chunks found` |
+| 6 | `docker compose up -d --build --force-recreate api worker` | Both healthy |
+| 7 | Client: delete one source, bulk delete two, delete a test workspace | All gone, no errors |
+| 8 | `docker compose logs api --since 10m` | No `Failed to delete` lines |
 
 ### 4.5 Events and worker (Kafka)
 
@@ -292,7 +306,7 @@ Built 2026-12-23, manual check passed 2026-12-23. Files: `ingestion/chunking.py`
 ### 5.2 Retrieval
 
 - [ ] Query embedding
-- [ ] Hybrid search: Pinecone dense plus sparse, filtered by workspace, top-k about 20
+- [ ] Hybrid search: Pinecone dense plus sparse in one request (server-side rank fusion, `fusion={"type": "rrf"}`), in the workspace namespace, top-k about 20
 - [ ] Jina reranker, keep the top 5 to 8 as context
 - [ ] If the reranker fails, fall back to the hybrid order
 - [ ] Citation mapping `[1]`, `[2]` to source and page

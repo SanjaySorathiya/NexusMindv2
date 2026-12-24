@@ -5,42 +5,23 @@ import logging
 import re
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from fastapi.testclient import TestClient
-from pinecone.exceptions import NotFoundException
+from pinecone import Pinecone
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth_helpers import ADA, auth_client, run_db, sign_in
 from nexusmind.db.models import User, Workspace
+from nexusmind.vectorstore import VectorStore
 from nexusmind.workspaces.schemas import to_js_iso
+from vector_fakes import FakePinecone
 
 FIXTURE = Path(__file__).parent / "fixtures" / "contract" / "workspaces.json"
 JS_ISO = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$")
 FIELDS = {"id", "title", "description", "icon", "defaultModel", "createdAt", "updatedAt"}
-
-
-class FakeIndex:
-    def __init__(self, owner: "FakePinecone") -> None:
-        self.owner = owner
-
-    def delete(self, *, delete_all: bool = False, namespace: str = "", **_: Any) -> None:
-        if self.owner.error is not None:
-            raise self.owner.error
-        self.owner.deleted.append((delete_all, namespace))
-
-
-class FakePinecone:
-    def __init__(self) -> None:
-        self.deleted: list[tuple[bool, str]] = []
-        self.index_names: list[str] = []
-        self.error: Exception | None = None
-
-    def Index(self, name: str) -> FakeIndex:  # noqa: N802  (same name as the SDK)
-        self.index_names.append(name)
-        return FakeIndex(self)
 
 
 @pytest.fixture
@@ -51,7 +32,8 @@ def pinecone() -> FakePinecone:
 @pytest.fixture
 def client(pinecone: FakePinecone) -> Iterator[TestClient]:
     with auth_client(ADA) as c:
-        c.app.state.resources.pinecone = pinecone  # type: ignore[attr-defined]
+        app: Any = c.app
+        app.state.resources.vectors = VectorStore(cast(Pinecone, pinecone), "test-index")
         sign_in(c)
         yield c
 
@@ -259,11 +241,11 @@ def test_delete_removes_row_and_pinecone_namespace(
     client: TestClient, pinecone: FakePinecone
 ) -> None:
     created = _create(client)
+    pinecone.fake_index.namespaces = {created["id"]: {}, "other": {}}
     r = client.delete(f"/api/workspaces/{created['id']}")
     assert r.status_code == 204
     assert r.content == b""
-    assert pinecone.deleted == [(True, created["id"])]
-    assert pinecone.index_names == [client.app.state.settings.pinecone_index]  # type: ignore[attr-defined]
+    assert list(pinecone.fake_index.namespaces) == ["other"]
     assert client.get(f"/api/workspaces/{created['id']}").status_code == 404
 
 
@@ -271,11 +253,12 @@ def test_delete_missing_and_foreign_workspace_are_404(
     client: TestClient, pinecone: FakePinecone
 ) -> None:
     foreign = _other_user_workspace(client)
+    pinecone.fake_index.namespaces = {foreign: {}}
     for ws_id in ("nonexistent", foreign):
         r = client.delete(f"/api/workspaces/{ws_id}")
         assert r.status_code == 404
         assert r.json() == {"error": "Workspace not found"}
-    assert pinecone.deleted == []
+    assert list(pinecone.fake_index.namespaces) == [foreign]
 
     async def exists(db: AsyncSession) -> bool:
         return (await db.get(Workspace, foreign)) is not None
@@ -284,18 +267,18 @@ def test_delete_missing_and_foreign_workspace_are_404(
 
 
 def test_delete_when_namespace_does_not_exist_still_succeeds(
-    client: TestClient, pinecone: FakePinecone
+    client: TestClient, caplog: pytest.LogCaptureFixture
 ) -> None:
-    pinecone.error = NotFoundException()
     created = _create(client)
     assert client.delete(f"/api/workspaces/{created['id']}").status_code == 204
+    assert "Failed to delete" not in caplog.text
     assert client.get(f"/api/workspaces/{created['id']}").status_code == 404
 
 
 def test_delete_when_pinecone_fails_logs_and_still_deletes(
     client: TestClient, pinecone: FakePinecone, caplog: pytest.LogCaptureFixture
 ) -> None:
-    pinecone.error = RuntimeError("pinecone down")
+    pinecone.fake_index.error = RuntimeError("pinecone down")
     created = _create(client)
     with caplog.at_level(logging.ERROR, logger="nexusmind.workspaces"):
         assert client.delete(f"/api/workspaces/{created['id']}").status_code == 204

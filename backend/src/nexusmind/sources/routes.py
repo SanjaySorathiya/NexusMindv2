@@ -210,7 +210,7 @@ async def bulk_delete(
     body: BulkDelete, request: Request, workspace: OwnedWorkspace, db: DbSession
 ) -> Response:
     deleted = await service.bulk_delete(db, workspace.id, body.source_ids)
-    await _cleanup_files(request, deleted)
+    await _cleanup(request, workspace.id, deleted)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -234,12 +234,15 @@ async def delete_source(
     source_id: str, request: Request, workspace: OwnedWorkspace, db: DbSession
 ) -> Response:
     deleted = await service.delete_source(db, workspace.id, source_id)
-    await _cleanup_files(request, [deleted])
+    await _cleanup(request, workspace.id, [deleted])
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-async def _cleanup_files(request: Request, sources: list[Source]) -> None:
-    """Remove stored PDF files of deleted sources (best effort). Vectors: see task 4.4."""
+async def _cleanup(request: Request, workspace_id: str, sources: list[Source]) -> None:
+    """Remove vectors and stored PDF files of deleted sources (best effort)."""
+    await service.delete_vectors(
+        request.app.state.resources.vectors, workspace_id, [source.id for source in sources]
+    )
     settings = _settings(request)
     for source in sources:
         public_id = (source.meta or {}).get("publicId")
