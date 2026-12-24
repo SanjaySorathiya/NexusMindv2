@@ -37,10 +37,6 @@ async def update_workspace(
 @router.delete("/{workspace_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_workspace(request: Request, workspace: OwnedWorkspace, db: DbSession) -> Response:
     """Delete the Pinecone namespace (best effort), then the row. Same order as the old server."""
-    await service.delete_vectors(
-        request.app.state.resources.pinecone,
-        request.app.state.settings.pinecone_index,
-        workspace.id,
-    )
+    await service.delete_vectors(request.app.state.resources.vectors, workspace.id)
     await service.remove(db, workspace.id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

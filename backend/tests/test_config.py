@@ -4,6 +4,7 @@ from pydantic import ValidationError
 from nexusmind.core.config import (
     LocalSettings,
     ProductionSettings,
+    Settings,
     TestSettings,
     get_settings,
 )
@@ -50,6 +51,12 @@ def test_production_rejects_unsafe_defaults(monkeypatch: pytest.MonkeyPatch) -> 
     with pytest.raises(ValidationError) as exc:
         get_settings()
     assert "AUTH_SECRET" in str(exc.value)
+
+
+def test_default_pinecone_index_is_not_the_v1_index() -> None:
+    """The old app owns the index `nexusmind`. v2 must never write to it by default."""
+    assert Settings.model_fields["pinecone_index"].default == "nexusmindv2"
+    assert LocalSettings.model_fields["pinecone_index"].default == "nmv2local"
 
 
 def _valid_production_env(monkeypatch: pytest.MonkeyPatch) -> None:

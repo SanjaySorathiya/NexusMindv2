@@ -1,14 +1,12 @@
 """Workspace data access. Ownership is checked by `OwnedWorkspace` before these run."""
 
-import asyncio
 import logging
 
-from pinecone import Pinecone
-from pinecone.exceptions import NotFoundException
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from nexusmind.db.models import Workspace
+from nexusmind.vectorstore import VectorStore, VectorStoreError
 from nexusmind.workspaces.schemas import WorkspaceCreate, WorkspaceUpdate
 
 logger = logging.getLogger("nexusmind.workspaces")
@@ -37,24 +35,15 @@ async def update(db: AsyncSession, workspace: Workspace, data: WorkspaceUpdate) 
     return workspace
 
 
-async def delete_vectors(pinecone: Pinecone | None, index_name: str, workspace_id: str) -> None:
-    """Delete the workspace's Pinecone namespace. Best effort: errors are logged, not raised.
-
-    A namespace that was never created (no sources yet) returns 404. That counts as done.
-    """
-    if pinecone is None:
+async def delete_vectors(vectors: VectorStore | None, workspace_id: str) -> None:
+    """Delete the workspace's Pinecone namespace. Best effort: errors are logged, not raised."""
+    if vectors is None:
         logger.warning("Pinecone not configured, namespace %s not deleted", workspace_id)
         return
-
-    def _delete() -> None:
-        pinecone.Index(index_name).delete(delete_all=True, namespace=workspace_id)
-
     try:
-        await asyncio.to_thread(_delete)  # the SDK call is blocking
-    except NotFoundException:
-        return
-    except Exception:
-        logger.exception("Failed to delete Pinecone namespace %s", workspace_id)
+        await vectors.delete_workspace(workspace_id)
+    except VectorStoreError:
+        logger.error("Failed to delete Pinecone namespace %s", workspace_id)
 
 
 async def remove(db: AsyncSession, workspace_id: str) -> None:

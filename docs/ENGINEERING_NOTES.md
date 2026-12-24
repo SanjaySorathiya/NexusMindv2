@@ -2,7 +2,7 @@
 
 Reference details for the FastAPI rebuild. The task checklist lives in `TODO.md`. Old app behaviour lives in `OLD_VERSION_NOTES.md`.
 
-Last updated: 2026-12-23 (Phase 4 in progress: 4.1, 4.2 and 4.3 done, manual checks passed). Resume at 4.4 in `TODO.md`.
+Last updated: 2026-12-24 (Phase 4 in progress: 4.1 to 4.4 done, manual checks passed). Resume at 4.5 in `TODO.md`.
 
 ---
 
@@ -27,7 +27,7 @@ Target roles: AI Engineer, Forward Deployed Engineer. Priority is speed: build p
 | Google sign-in | Authlib (Google OAuth) in FastAPI |
 | Auth API shape | Mimic the Better Auth endpoints the client uses, so `client/lib/auth-client.ts` stays unchanged |
 | RAG tuning | Token-based chunks, top-k about 20, keep the best 5 to 8, multi-provider models (not strict parity) |
-| Retrieval | Hybrid search (Pinecone dense plus sparse) and a Jina reranker. Two indexes: dense `nexusmindv2` and sparse `nexusmindv2-sparse`, merged in code (decision 2026-12-20). Sparse vectors from the hosted `pinecone-sparse-english-v0`. |
+| Retrieval | Hybrid search (Pinecone dense plus sparse) and a Jina reranker. One Pinecone document index holds both (decision 2026-12-24, replaces the two-index plan of 2026-12-20). Pinecone makes the sparse vectors with the hosted `pinecone-sparse-english-v0`. |
 | Embeddings | OpenAI by default, Jina embeddings as a setting. Index dimension follows the chosen model. |
 | API base | Same `/api/...` routes, via Next.js rewrite (same origin) |
 | Vector DB | Pinecone, one namespace per workspace |
@@ -87,7 +87,7 @@ Old and new versions run side by side.
 | Postgres | container `nexusmind-postgres`, port 5435 | compose service `postgres`, port 5436 |
 | Redis | none | port 6380 |
 | Kafka | none | port 9092 (inside compose: `kafka:19092`) |
-| Pinecone index | `nexusmind` | `nexusmindv2` |
+| Pinecone index | `nexusmind` | `nmv2local` |
 | Docker project | none | `nexusmindv2` |
 
 - Start the whole v2 stack from `backend/`: `docker compose up --build --wait`.
@@ -208,7 +208,7 @@ LiteLLM gotchas found:
 - Validation messages use Pydantic wording. Only the shape matches zod (decision 2026-12-19).
 - Response: camelCase fields `id, title, description, icon, defaultModel, createdAt, updatedAt`, no `userId`. Dates in JS `toISOString()` format (`2026-11-18T09:07:10.258Z`), via `to_js_iso`.
 - List order: `updatedAt` desc. Create 201, delete 204 with an empty body. Missing or foreign workspace: 404 `{"error":"Workspace not found"}`.
-- Delete: Pinecone namespace first (`Index(PINECONE_INDEX).delete(delete_all=True, namespace=workspace_id)` in a thread), then the row. Child rows go by `ON DELETE CASCADE`. Pinecone is best effort: a missing namespace (404) counts as done, other errors are logged and the delete still succeeds (decision 2026-12-19, same as old server).
+- Delete: Pinecone namespace first (`VectorStore.delete_workspace` since 4.4), then the row. Child rows go by `ON DELETE CASCADE`. Pinecone is best effort: a missing namespace (404) counts as done, other errors are logged and the delete still succeeds (decision 2026-12-19, same as old server).
 - Tests: 176 passing, no warnings. `tests/test_workspaces.py` has 33 tests, including a contract test against `fixtures/contract/workspaces.json` and a fake Pinecone client. Third-party warnings (`langchain_litellm` deprecations, `pydantic` ReadOnly notes) are filtered in `pyproject.toml`; warnings from our code still show.
 
 ### 5.11 Phase 4 Sources and Ingestion (in progress)
@@ -220,7 +220,7 @@ Decisions (2026-12-20):
 | Website and YouTube | The request only validates and saves a PENDING source (201). The worker fetches the text. The old server did it inside the request (old issue 8). Errors show as FAILED with `processingError`. |
 | PDF | Text is still extracted in the request, so scanned PDFs get 400 before Cloudinary |
 | Embedding tokens | Tracked in metadata and logs, not charged to the user quota (same as the old app) |
-| Pinecone | Two indexes (dense plus sparse), see section 2 |
+| Pinecone | One document index, dense plus sparse (changed 2026-12-24), see section 2 |
 | Google Drive | Moved to Phase 11 |
 | Chunking | tiktoken, max 600 tokens, up to 72 overlap (12%), chunks never cross a PDF page |
 | Kafka retries (planned) | 3 tries with backoff 1, 2, 4 s, then a dead-letter topic |
@@ -237,7 +237,7 @@ Decisions (2026-12-20):
 - YouTube: the video id is checked in the request (same URL patterns as the old server). Default title `YouTube: <id>`.
 - Event: topic `source.created`, key = source id, body `{eventId, occurredAt, sourceId, workspaceId}`. Sent after the row is committed. If Kafka refuses it, the source becomes FAILED with `Could not start processing. Please retry.`
 - Retry: refused for READY or PROCESSING. Deletes old chunk rows, removes `processingError`, sets PENDING, publishes again. Returns 200.
-- Delete and bulk delete: rows go, chunks by cascade, PDF files are deleted from Cloudinary (best effort). Bulk delete checks every id first: one missing id means 404 and nothing deleted (the old server deleted part of the list). Pinecone vector delete comes in 4.4.
+- Delete and bulk delete: rows go, chunks by cascade, PDF files are deleted from Cloudinary (best effort). Bulk delete checks every id first: one missing id means 404 and nothing deleted (the old server deleted part of the list). Pinecone vectors are deleted too (4.4).
 - Tests: SQLite test engine now turns on foreign keys (`tests/auth_helpers.py`), so cascades run as on Postgres. `tests/pdf_helpers.py` builds small PDFs in memory.
 - Smoke-tested on the Docker stack (Postgres, Kafka): filters, `%` escaping, bulk delete rules, one Kafka event per created source.
 
@@ -263,11 +263,27 @@ Decisions (2026-12-20):
 - `EmbeddingResult.metadata` holds `embeddingModel` and `embeddingTokens`. 4.6 saves it to the source.
 - Tests: 313 passing. Live check done with OpenAI (1536 numbers per vector).
 
+4.4 Vector store (done, manual check passed 2026-12-24):
+
+- Why one index: Pinecone calls the Vectors API legacy. A document index holds dense and sparse data together, so there is one upsert and one delete per source.
+- Fields (fixed at creation, `vectorstore/index.py`): `embedding` (dense, `EMBEDDING_DIMENSION`, cosine) and `chunk_text` (stored text with `sparse_embed`). `max_tokens_per_sequence` is 2048, because the default of 512 would cut chunks of up to 600 tokens.
+- Index name: `nmv2local` locally, `nexusmindv2` is the default elsewhere. `scripts/create_index.py` creates a missing index, refuses the v1 name `nexusmind`, and never changes or deletes an index.
+- `VectorStore` (`vectorstore/store.py`, in `AppResources.vectors`): `replace_source`, `delete_sources`, `delete_workspace`. The SDK is blocking, so calls run in a thread.
+- Document id is `<source_id>#<chunk_index>`, so a repeated save overwrites. Metadata: `workspace_id`, `source_id`, `chunk_index`, and `page` for PDFs only (Pinecone refuses null).
+- Errors: `VectorStoreError` (502, safe message). `batch_upsert` reports failed batches instead of raising, so the count is checked. Logs hold the error type and codes only. API deletes are best effort, a re-index is strict.
+- A missing namespace counts as deleted. A missing index is an error, so a wrong `PINECONE_INDEX` is visible.
+- Pinecone applies writes a moment later, so a new or deleted chunk is not visible at once.
+- Content hash (`ingestion/content_hash.py`): covers text, pages, chunk sizes, embedding model, dimension and index name. 4.6 saves it as `contentHash`. Retry removes it, because retry also deletes the chunk rows.
+- `pinecone` 10.3 to 11.1 (`>=11.1.0,<12`): 11.1.0 drops `orjson`, which has four unfixed advisories, so the CI audit ignores are removed. It also adds server-side rank fusion for Phase 5. The release was only 6 days old, accepted for the security fix.
+- Tests: 343 passing, with an in-memory fake index. Checked by hand on the real index.
+
 ## 6. Open Risks and Known Gaps
 
 | Item | Status | Action |
 | --- | --- | --- |
-| `orjson 3.13.0` advisories PYSEC-2026-4403 to 4406 | No fixed release exists. Comes from `pinecone`. Ignored by ID in the CI audit. | Remove the ignores and bump the lock when orjson is fixed. Check before Phase 4 sends user text to Pinecone. |
+| Pinecone free plan: 100 namespaces per index | One namespace per workspace, so about 100 workspaces with sources | Upgrade the plan before real use |
+| Sparse search is English only | Known. Other languages rely on dense search. | Check in the Phase 7 retrieval evals |
+| Source deleted while the worker is indexing it | Its vectors could be saved after the delete | In 4.6, check at the end that the source still exists, else delete its vectors |
 | 500 responses lack `X-Request-ID` | Known | Phase 7 |
 | Error message wording differs from zod | Shape matches. Phase 3 decision: keep Pydantic wording | Accept, or align in Phase 8 contract tests |
 | Pinecone delete on workspace delete is best effort | A failure leaves orphan vectors (logged) | Optional later: retry job in the worker |

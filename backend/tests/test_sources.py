@@ -4,10 +4,11 @@ import json
 import time
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from fastapi.testclient import TestClient
+from pinecone import Pinecone
 from pydantic import SecretStr
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,7 +18,9 @@ from nexusmind.db.models import Source, SourceChunk, SourceStatus, SourceType, U
 from nexusmind.events import SOURCE_CREATED
 from nexusmind.sources import storage
 from nexusmind.sources.service import QUEUE_FAILED_MESSAGE
+from nexusmind.vectorstore import VectorStore
 from pdf_helpers import blank_pdf, text_pdf
+from vector_fakes import FakePinecone
 
 FIXTURE = Path(__file__).parent / "fixtures" / "contract" / "sources.json"
 FIELDS = {
@@ -84,9 +87,17 @@ def files(monkeypatch: pytest.MonkeyPatch) -> FakeStorage:
 
 
 @pytest.fixture
-def client(producer: FakeProducer, files: FakeStorage) -> Iterator[TestClient]:
+def pinecone() -> FakePinecone:
+    return FakePinecone()
+
+
+@pytest.fixture
+def client(
+    producer: FakeProducer, files: FakeStorage, pinecone: FakePinecone
+) -> Iterator[TestClient]:
     with auth_client(ADA) as c:
         app: Any = c.app
+        app.state.resources.vectors = VectorStore(cast(Pinecone, pinecone), "test-index")
         app.state.resources.kafka_producer = producer
         app.state.settings = app.state.settings.model_copy(
             update={"firecrawl_api_key": SecretStr("fc-test")}
@@ -566,6 +577,59 @@ def test_bulk_delete_is_all_or_nothing(client: TestClient, ws: str) -> None:
     assert r.status_code == 404
     assert r.json() == {"error": "Source not found"}
     assert _count(client, Source) == 1
+
+
+def _add_vectors(pinecone: FakePinecone, ws: str, *source_ids: str) -> None:
+    """Put two chunks of each source in the workspace namespace."""
+    rows = pinecone.fake_index.namespaces.setdefault(ws, {})
+    for source_id in source_ids:
+        for i in range(2):
+            rows[f"{source_id}#{i}"] = {"_id": f"{source_id}#{i}", "source_id": source_id}
+
+
+def test_delete_source_removes_its_vectors(
+    client: TestClient, ws: str, pinecone: FakePinecone
+) -> None:
+    """Old server bug 16: chat could still quote a deleted source."""
+    gone, keep = _text(client, ws)["id"], _text(client, ws)["id"]
+    _add_vectors(pinecone, ws, gone, keep)
+    assert client.delete(f"{_base(ws)}/{gone}").status_code == 204
+    assert pinecone.fake_index.source_ids(ws) == {keep}
+
+
+def test_bulk_delete_removes_vectors(client: TestClient, ws: str, pinecone: FakePinecone) -> None:
+    a, b, keep = (_text(client, ws)["id"] for _ in range(3))
+    _add_vectors(pinecone, ws, a, b, keep)
+    r = client.post(f"{_base(ws)}/bulk-delete", json={"sourceIds": [a, b]})
+    assert r.status_code == 204
+    assert pinecone.fake_index.source_ids(ws) == {keep}
+
+
+def test_refused_bulk_delete_keeps_vectors(
+    client: TestClient, ws: str, pinecone: FakePinecone
+) -> None:
+    a = _text(client, ws)["id"]
+    _add_vectors(pinecone, ws, a)
+    client.post(f"{_base(ws)}/bulk-delete", json={"sourceIds": [a, "missing"]})
+    assert pinecone.fake_index.source_ids(ws) == {a}
+
+
+def test_delete_source_when_pinecone_fails_still_succeeds(
+    client: TestClient, ws: str, pinecone: FakePinecone, caplog: pytest.LogCaptureFixture
+) -> None:
+    created = _text(client, ws)
+    pinecone.fake_index.error = RuntimeError("pinecone down")
+    assert client.delete(f"{_base(ws)}/{created['id']}").status_code == 204
+    assert _count(client, Source) == 0
+    assert "Failed to delete vectors" in caplog.text
+
+
+def test_retry_clears_the_content_hash(client: TestClient, ws: str) -> None:
+    """Retry deletes the chunk rows, so the worker must not skip the source as unchanged."""
+    created = _text(client, ws)
+    _set(client, created["id"], status=SourceStatus.FAILED, meta={"contentHash": "x", "a": 1})
+    r = client.post(f"{_base(ws)}/{created['id']}/retry")
+    assert r.json()["metadata"] == {"a": 1}
 
 
 def test_bulk_delete_validation(client: TestClient, ws: str) -> None:

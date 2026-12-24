@@ -61,7 +61,7 @@ class Settings(BaseSettings):
     embedding_dimension: int = 1536
     jina_api_key: SecretStr = SecretStr("")
     pinecone_api_key: SecretStr = SecretStr("")
-    pinecone_index: str = "nexusmind"
+    pinecone_index: str = "nexusmindv2"
 
     # --- Redis ---
     redis_url: str = "redis://localhost:6379/0"
@@ -124,6 +124,7 @@ class LocalSettings(Settings):
 
     app_env: AppEnv = "local"
     log_level: str = "DEBUG"
+    pinecone_index: str = "nmv2local"
 
 
 class TestSettings(Settings):

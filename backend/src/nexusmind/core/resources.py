@@ -15,6 +15,7 @@ from nexusmind.cache import Cache
 from nexusmind.core.config import Settings
 from nexusmind.db.session import check_database, create_engine, create_session_factory
 from nexusmind.llm import build_router
+from nexusmind.vectorstore import VectorStore
 
 
 @dataclass
@@ -24,7 +25,7 @@ class AppResources:
     http: httpx.AsyncClient | None = None
     redis: Redis | None = None
     kafka_producer: AIOKafkaProducer | None = None
-    pinecone: Pinecone | None = None
+    vectors: VectorStore | None = None
     db_engine: AsyncEngine | None = None
     db_session_factory: async_sessionmaker[AsyncSession] | None = None
     cache: Cache | None = None
@@ -35,6 +36,8 @@ class AppResources:
             await self.kafka_producer.stop()
         if self.redis is not None:
             await self.redis.aclose()
+        if self.vectors is not None:
+            self.vectors.close()
         if self.db_engine is not None:
             await self.db_engine.dispose()
         if self.http is not None:
@@ -72,7 +75,10 @@ async def open_resources(settings: Settings) -> AppResources:
             version=settings.cache_version,
             default_ttl_seconds=settings.cache_default_ttl_seconds,
         ),
-        pinecone=Pinecone(api_key=settings.pinecone_api_key.get_secret_value()),
+        vectors=VectorStore(
+            Pinecone(api_key=settings.pinecone_api_key.get_secret_value()),
+            settings.pinecone_index,
+        ),
         llm_router=llm_router,
     )
     try:

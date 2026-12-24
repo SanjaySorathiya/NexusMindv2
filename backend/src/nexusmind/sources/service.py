@@ -9,7 +9,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from nexusmind.core.errors import BadRequestError, NotFoundError
 from nexusmind.db.models import Source, SourceChunk, SourceStatus, SourceType
 from nexusmind.events import SOURCE_CREATED, EventProducer, publish_json
+from nexusmind.ingestion.content_hash import HASH_KEY
 from nexusmind.sources.schemas import ListQuery
+from nexusmind.vectorstore import VectorStore, VectorStoreError
 
 logger = logging.getLogger("nexusmind.sources")
 
@@ -123,6 +125,19 @@ async def bulk_delete(db: AsyncSession, workspace_id: str, source_ids: list[str]
     return rows
 
 
+async def delete_vectors(
+    vectors: VectorStore | None, workspace_id: str, source_ids: list[str]
+) -> None:
+    """Delete the Pinecone chunks of deleted sources. Best effort: errors are logged."""
+    if vectors is None:
+        logger.warning("Pinecone not configured, vectors of %s not deleted", source_ids)
+        return
+    try:
+        await vectors.delete_sources(workspace_id, source_ids)
+    except VectorStoreError:
+        logger.error("Failed to delete vectors of sources %s", source_ids)
+
+
 async def reset_for_retry(db: AsyncSession, source: Source) -> Source:
     """Refuse READY or PROCESSING. Otherwise drop old chunks, clear the error, set PENDING."""
     if source.status == SourceStatus.PROCESSING:
@@ -131,7 +146,9 @@ async def reset_for_retry(db: AsyncSession, source: Source) -> Source:
         raise BadRequestError("Source is already processed and ready")
 
     await db.execute(delete(SourceChunk).where(SourceChunk.source_id == source.id))
-    meta = {k: v for k, v in (source.meta or {}).items() if k != "processingError"}
+    # The chunk rows are gone, so the old hash must not let the worker skip this source.
+    dropped = {"processingError", HASH_KEY}
+    meta = {k: v for k, v in (source.meta or {}).items() if k not in dropped}
     source.meta = meta
     source.status = SourceStatus.PENDING
     await db.commit()
