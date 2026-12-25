@@ -1,6 +1,5 @@
 """Shared clients created at startup and closed at shutdown (used by the app lifespan)."""
 
-import ssl
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
@@ -14,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from nexusmind.cache import Cache
 from nexusmind.core.config import Settings
 from nexusmind.db.session import check_database, create_engine, create_session_factory
+from nexusmind.events.client import kafka_options
 from nexusmind.llm import build_router
 from nexusmind.vectorstore import VectorStore
 
@@ -44,20 +44,6 @@ class AppResources:
             await self.http.aclose()
 
 
-def _kafka_ssl_context(settings: Settings) -> ssl.SSLContext | None:
-    if settings.kafka_security_protocol != "SSL":
-        return None
-    context = ssl.create_default_context(
-        cafile=settings.kafka_ssl_cafile or None,
-    )
-    if settings.kafka_ssl_certfile:
-        context.load_cert_chain(
-            certfile=settings.kafka_ssl_certfile,
-            keyfile=settings.kafka_ssl_keyfile or None,
-        )
-    return context
-
-
 async def open_resources(settings: Settings) -> AppResources:
     """Create all shared clients. Fails fast if a required key or a service is missing."""
     settings.require_service_keys()
@@ -86,11 +72,7 @@ async def open_resources(settings: Settings) -> AppResources:
         await resources.redis.ping()
         await check_database(engine)
 
-        producer = AIOKafkaProducer(
-            bootstrap_servers=settings.kafka_bootstrap_servers,
-            security_protocol=settings.kafka_security_protocol,
-            ssl_context=_kafka_ssl_context(settings),
-        )
+        producer = AIOKafkaProducer(**kafka_options(settings))
         await producer.start()
         resources.kafka_producer = producer
     except Exception:

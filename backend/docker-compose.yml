@@ -87,6 +87,15 @@ services:
       postgres:
         condition: service_healthy
 
+  # One-shot job: create the Kafka topics. Safe to run again.
+  kafka-init:
+    <<: *app
+    restart: "no"
+    command: ["python", "-m", "nexusmind.events.setup"]
+    depends_on:
+      kafka:
+        condition: service_healthy
+
   api:
     <<: *app
     command: ["nexusmind-api"]
@@ -97,8 +106,8 @@ services:
         condition: service_completed_successfully
       redis:
         condition: service_healthy
-      kafka:
-        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health', timeout=3)"]
       interval: 10s
@@ -114,8 +123,8 @@ services:
         condition: service_completed_successfully
       redis:
         condition: service_healthy
-      kafka:
-        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "python", "-m", "nexusmind.worker.healthcheck"]
       interval: 10s

@@ -74,6 +74,10 @@ class Settings(BaseSettings):
     kafka_ssl_cafile: str = ""
     kafka_ssl_certfile: str = ""
     kafka_ssl_keyfile: str = ""
+    kafka_consumer_group: str = "nexusmind-worker"
+    # Used by the topic setup. Partitions limit how many jobs run at once, over all workers.
+    kafka_topic_partitions: int = 3
+    kafka_replication_factor: int = 1
 
     # --- Third-party services ---
     cloudinary_cloud_name: str = ""
@@ -95,6 +99,12 @@ class Settings(BaseSettings):
     # The worker touches this file every few seconds. Docker checks that it is fresh.
     worker_heartbeat_file: str = str(Path(tempfile.gettempdir()) / "nexusmind-worker.heartbeat")
     worker_heartbeat_seconds: float = 5.0
+    # Jobs one worker process runs at the same time (one consumer each).
+    worker_concurrency: int = 3
+    # Reaper: work unchanged for this long is marked FAILED. A running job refreshes its row
+    # at least every 4 minutes (the attempt timeout), so keep this above 240.
+    stale_after_seconds: float = 300.0
+    reaper_interval_seconds: float = 600.0
 
     # --- Limits ---
     token_quota_per_user: int = 50000
