@@ -10,3 +10,10 @@ class ExtractionError(BadRequestError):
     """
 
     default_message = "Could not extract content from this source"
+
+
+class TemporaryExtractionError(ExtractionError):
+    """Trying again can help (network, rate limit, blocked request). The worker retries it.
+
+    A plain `ExtractionError` is permanent: the worker marks the source FAILED at once.
+    """

@@ -2,7 +2,7 @@
 
 Reference details for the FastAPI rebuild. The task checklist lives in `TODO.md`. Old app behaviour lives in `OLD_VERSION_NOTES.md`.
 
-Last updated: 2026-12-24 (Phase 4 in progress: 4.1 to 4.4 done, manual checks passed). Resume at 4.5 in `TODO.md`.
+Last updated: 2026-12-25 (Phase 4 in progress: 4.1 to 4.5 done, manual checks passed). Resume at 4.6 in `TODO.md`.
 
 ---
 
@@ -161,7 +161,7 @@ LiteLLM gotchas found:
 
 - One package `nexusmind`, two commands: `nexusmind-api` (uvicorn, app factory) and `nexusmind-worker`. Both use the same settings and `open_resources`.
 - Settings: `HOST` (default `127.0.0.1`, `0.0.0.0` in Docker), `WORKER_HEARTBEAT_FILE`, `WORKER_HEARTBEAT_SECONDS`.
-- The worker is a skeleton: it touches a heartbeat file and stops cleanly on Ctrl+C or SIGTERM. Phase 4 adds the Kafka consumers and the stale-job reaper.
+- The worker touches a heartbeat file and stops cleanly on Ctrl+C or SIGTERM. Since 4.5 it runs the Kafka consumers and the stale-job reaper (section 5.11).
 - Worker healthcheck: `python -m nexusmind.worker.healthcheck` (exit 0 if the heartbeat is fresh).
 
 ### 5.7 Docker
@@ -187,7 +187,7 @@ LiteLLM gotchas found:
 - Files: `auth/sessions.py` (cookie and session rows), `auth/google.py` (Authlib client), `auth/routes.py` (Better Auth compatible routes), `auth/deps.py` (`CurrentUser`, `require_auth`, `OwnedWorkspace`), `api/routers/user.py` (quota).
 - Session cookie: `better-auth.session_token`, value `<random token>.<HMAC-SHA256 signature>`, signed with `AUTH_SECRET`. Flags: HttpOnly, SameSite=Lax, path `/`, Secure only in production (`cookie_secure`).
 - The `session` table stores the SHA-256 hash of the token, never the raw token. Each sign-in creates a new row and revokes the old one. Sign-out deletes the row. Lifetime is `SESSION_TTL_SECONDS` (default 7 days).
-- Expired rows are not deleted yet. A cleanup job is a later task.
+- Expired rows are deleted by the worker reaper (since 4.5).
 - Google OAuth: Authlib 1.9.11 (pinned; 1.9.12 skipped because it is too new and only changes OAuth 1). Callback path stays `/api/auth/callback/google`, built from `AUTH_URL`. Only verified Google emails are accepted. Users are matched by the Google account first, then by email. The `account` row links the Google subject.
 - Authlib needs a session for the OAuth state. Starlette's `SessionMiddleware` holds only that state, in a 10-minute cookie named `nexusmind_oauth`. Login sessions do not use it.
 - Login redirect target must stay on `CLIENT_URL`. Anything else falls back to `CLIENT_URL`.
@@ -223,8 +223,10 @@ Decisions (2026-12-20):
 | Pinecone | One document index, dense plus sparse (changed 2026-12-24), see section 2 |
 | Google Drive | Moved to Phase 11 |
 | Chunking | tiktoken, max 600 tokens, up to 72 overlap (12%), chunks never cross a PDF page |
-| Kafka retries (planned) | 3 tries with backoff 1, 2, 4 s, then a dead-letter topic |
-| Reaper (planned) | Also deletes expired `session` rows |
+| Kafka retries (2026-12-25) | 1 try + 3 retries with backoff 1, 2, 4 s, then a dead-letter topic. Permanent errors fail at once. |
+| Status (2026-12-25) | Postgres is the truth for the UI, plus a best-effort event on `source.status` |
+| Worker scope in 4.5 (2026-12-25) | Plain Python pipeline first, LangGraph in 4.6 |
+| Reaper | Also deletes expired `session` rows |
 
 4.1 Source endpoints (done, manual check passed 2026-12-22):
 
@@ -277,21 +279,37 @@ Decisions (2026-12-20):
 - `pinecone` 10.3 to 11.1 (`>=11.1.0,<12`): 11.1.0 drops `orjson`, which has four unfixed advisories, so the CI audit ignores are removed. It also adds server-side rank fusion for Phase 5. The release was only 6 days old, accepted for the security fix.
 - Tests: 343 passing, with an in-memory fake index. Checked by hand on the real index.
 
+4.5 Events and worker (done, manual check passed 2026-12-25):
+
+- Topics: `source.created` and `source.status` (3 partitions), `source.created.dlq` (1). `events/setup.py` creates missing topics and adds missing partitions, never removes. Compose runs it as the one-shot `kafka-init` before `api` and `worker`.
+- `events/client.py` builds the connection options, TLS included, for the producer, the consumers and the admin client.
+- `worker/consumer.py`: group `nexusmind-worker`, one consumer per `WORKER_CONCURRENCY` (3), one event at a time each. The offset is committed after the job. If Kafka or Postgres is down, the event is read again after 5 s. A rebalance waits for the running job.
+- `worker/source_jobs.py`: each try has a 240 s limit, below the 5-minute reaper limit. The dead-letter event is sent before the source becomes FAILED, so it cannot be lost. Unreadable events go straight to the dead-letter topic.
+- Permanent or temporary: a plain `ExtractionError` is permanent (no captions, unsupported site, bad key). `TemporaryExtractionError` and every other error are retried.
+- `ingestion/pipeline.py`: `start` marks PROCESSING and refreshes `updated_at`. `run` extracts, chunks, embeds, saves to Pinecone, then saves chunk rows, metadata and READY in one transaction. Metadata adds `chunkCount`, `indexedAt`, `embeddingModel`, `embeddingTokens`.
+- Status updates are conditional: only PENDING or PROCESSING rows change, so a late run never overwrites a finished source. If the source was deleted or reaped during the run, its vectors are removed. If an overlapping run already made it READY, they are kept.
+- `worker/reaper.py`: every `REAPER_INTERVAL_SECONDS` (600), PENDING or PROCESSING rows unchanged for `STALE_AFTER_SECONDS` (300) become FAILED, for sources and artifacts. It waits one interval after a start, so events queued during downtime run first.
+- A crashed job loop stops the worker with an error, so Docker restarts it.
+- Logs hold the error type and code line only, never the message (it can hold source text).
+- Left for 4.6: saving and checking `contentHash`, checkpoints, the LangGraph graph.
+- Tests: 410 passing. Live checks: success, permanent error, wrong OpenAI key, retry, reaper, and a hard kill of the worker during a job.
+
 ## 6. Open Risks and Known Gaps
 
 | Item | Status | Action |
 | --- | --- | --- |
 | Pinecone free plan: 100 namespaces per index | One namespace per workspace, so about 100 workspaces with sources | Upgrade the plan before real use |
 | Sparse search is English only | Known. Other languages rely on dense search. | Check in the Phase 7 retrieval evals |
-| Source deleted while the worker is indexing it | Its vectors could be saved after the delete | In 4.6, check at the end that the source still exists, else delete its vectors |
+| Source deleted while the worker is indexing it | Fixed in 4.5: the last step checks the source and removes its vectors | Keep this check in the 4.6 graph |
+| A retry repeats the whole job | A website can use another Firecrawl credit | 4.6 checkpoints |
+| A source that waits over 5 minutes in a long queue can be reaped | Known. The user can retry. | Raise `WORKER_CONCURRENCY` and `KAFKA_TOPIC_PARTITIONS` together, or add workers |
+| mTLS not tested against a real SSL broker | Only certificate loading is tested | Check with MSK in Phase 9 |
 | 500 responses lack `X-Request-ID` | Known | Phase 7 |
 | Error message wording differs from zod | Shape matches. Phase 3 decision: keep Pydantic wording | Accept, or align in Phase 8 contract tests |
 | Pinecone delete on workspace delete is best effort | A failure leaves orphan vectors (logged) | Optional later: retry job in the worker |
 | `langchain_litellm` uses deprecated LiteLLM `Router` attributes (warnings filtered) | Works today | Check on each LiteLLM or `langchain-litellm` upgrade; `test_forced_primary_failure_falls_back` guards it |
 | Test settings pick up local `.env` values (seen: Pinecone index name) | Harmless so far | Check that `TestSettings` ignores `.env` |
 | Image size 907 MB | Accepted | Optional later: remove `litellm/proxy` (about 70 MB), CI build cache, Trivy scan |
-| Expired `session` rows are never deleted | Known | Planned in the Phase 4.5 reaper |
-| New sources stay PENDING | Expected until the worker (4.5). The client keeps polling for up to 20 minutes. | Build 4.5 |
 | Upload body size without `Content-Length` (chunked) is still spooled to disk before the 4 MB check | Known | Body size limit middleware in Phase 8 |
 | Cloudinary PDF link returns 401 when opened | Account setting: Cloudinary blocks public PDF delivery by default. Upload and delete work. Nothing uses the link today (client does not show it, the worker uses stored page text). | Optional: Console > Settings > Security > "Allow delivery of PDF and ZIP files" |
 | A container restart does not reload `backend/.env` | Process (seen 2026-12-21: new keys were empty in `api`) | Use `docker compose up -d --force-recreate api worker` after `.env` changes |

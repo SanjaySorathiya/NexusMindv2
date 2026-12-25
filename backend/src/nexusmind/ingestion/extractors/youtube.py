@@ -16,10 +16,11 @@ from youtube_transcript_api import (
     Transcript,
     TranscriptsDisabled,
     VideoUnavailable,
+    YouTubeRequestFailed,
     YouTubeTranscriptApi,
 )
 
-from nexusmind.ingestion.extractors.errors import ExtractionError
+from nexusmind.ingestion.extractors.errors import ExtractionError, TemporaryExtractionError
 from nexusmind.ingestion.extractors.pdf import clean_text
 
 logger = logging.getLogger("nexusmind.ingestion.youtube")
@@ -71,15 +72,16 @@ def fetch_transcript(video_id: str, api: YouTubeTranscriptApi | None = None) -> 
         raise ExtractionError("Age-restricted videos are not supported") from exc
     except (RequestBlocked, IpBlocked) as exc:
         logger.warning("YouTube blocked the transcript request for %s", video_id)
-        raise ExtractionError("YouTube refused the request. Please retry later.") from exc
+        raise TemporaryExtractionError("YouTube refused the request. Please retry later.") from exc
     except CouldNotRetrieveTranscript as exc:
         logger.warning("YouTube transcript failed for %s: %s", video_id, exc)
-        raise ExtractionError(
-            "Could not fetch transcript. The video may not have captions."
-        ) from exc
+        error = (
+            TemporaryExtractionError if isinstance(exc, YouTubeRequestFailed) else ExtractionError
+        )
+        raise error("Could not fetch transcript. The video may not have captions.") from exc
     except Exception as exc:  # network errors from `requests`
         logger.warning("YouTube transcript request failed for %s: %s", video_id, exc)
-        raise ExtractionError(
+        raise TemporaryExtractionError(
             "Could not fetch transcript. The video may not have captions."
         ) from exc
 

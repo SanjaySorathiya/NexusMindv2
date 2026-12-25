@@ -11,13 +11,13 @@ Task checklist for the FastAPI rebuild. Each phase has its tasks, how to check t
 - Pass the exit checkpoint before starting the next phase.
 - No commit or push without approval.
 
-**Current status:** Phases 0 to 3 done. Phase 4 in progress: 4.1, 4.2, 4.3 and 4.4 done (4.4 manual check passed 2026-12-24). Next: 4.5 events and worker (Kafka).
+**Current status:** Phases 0 to 3 done. Phase 4 in progress: 4.1 to 4.5 done (4.5 manual check passed 2026-12-25). Next: 4.6 ingestion graph (LangGraph).
 
 **Resume here:**
 
-1. Run `uv run pytest -q` in `backend/`: expect `343 passed`, no warnings.
-2. The user commits and pushes the 4.4 work by hand (check with `git status`).
-3. Start 4.5 (events and worker). Already there from 4.1: the producer and the `source.created` event. Planned rules are in `ENGINEERING_NOTES.md` section 5.11.
+1. Run `uv run pytest -q` in `backend/`: expect `410 passed`, no warnings.
+2. The user commits and pushes the 4.5 work by hand (check with `git status`).
+3. Start 4.6 (ingestion graph). The steps already run as plain Python in `ingestion/pipeline.py`. 4.6 moves them into LangGraph with checkpoints. Details are in `ENGINEERING_NOTES.md` section 5.11.
 4. After code changes, rebuild with `docker compose up -d --build --force-recreate api worker` (a plain restart does not reload `.env`).
 
 ---
@@ -273,15 +273,32 @@ Built and manual check passed 2026-12-24. Files: `vectorstore/` (`index.py`, `st
 
 ### 4.5 Events and worker (Kafka)
 
-- [ ] Kafka client library and topic setup (a script creates topics)
-- [ ] Producer in `api`: publish `source.created` after the source row is saved
-- [ ] Consumer in `worker`: run the ingestion graph for each event
-- [ ] Consumer group, offset commit after success, dead-letter topic after retries
-- [ ] Retries with exponential backoff
-- [ ] Idempotent handler (a repeated event does not duplicate chunks)
-- [ ] Status events published back for UI polling (pending, processing, ready, failed)
-- [ ] Stale-job reaper: a timer loop in `worker`, every 10 minutes, marks work stuck for more than 5 minutes as FAILED
-- [ ] mTLS settings (CA, client cert, key) read from env, used for MSK in Phase 9
+- [x] Kafka client library and topic setup (`python -m nexusmind.events.setup`, run by the `kafka-init` service)
+- [x] Producer in `api`: publish `source.created` after the source row is saved (built in 4.1)
+- [x] Consumer in `worker`: run the ingestion pipeline for each event (plain Python steps, decision 2026-12-25; 4.6 moves them into the graph)
+- [x] Consumer group, offset commit after success, dead-letter topic after retries
+- [x] Retries with exponential backoff (1 try + 3 retries, waits of 1, 2 and 4 s; permanent errors are not retried)
+- [x] Idempotent handler (a repeated event does not duplicate chunks)
+- [x] Status events (processing, ready, failed) on `source.status`. The UI polls Postgres through the API. `source.created` stands for pending.
+- [x] Stale-job reaper: a timer loop in `worker`, every 10 minutes, marks work stuck for more than 5 minutes as FAILED
+- [x] mTLS settings (CA, client cert, key) read from env, used for MSK in Phase 9 (certificate loading tested, no real SSL broker yet)
+
+Built and manual check passed 2026-12-25. Files: `events/` (`client.py`, `setup.py`, `topics.py`, `producer.py`), `ingestion/pipeline.py`, `worker/` (`main.py`, `consumer.py`, `source_jobs.py`, `reaper.py`), `docker-compose.yml` (`kafka-init`). Tests: `tests/test_pipeline.py`, `tests/test_source_jobs.py`, `tests/test_consumer.py`, `tests/test_reaper.py`, `tests/test_kafka_setup.py`, `tests/test_extraction_retry.py`, `tests/test_worker.py`, helpers in `tests/ingestion_helpers.py`.
+
+**Manual check 4.5** (run from `backend/`, uses a few OpenAI tokens and 1 Firecrawl credit)
+
+| # | Step | Expect |
+| --- | --- | --- |
+| 1 | `uv run pytest -q` | `410 passed` |
+| 2 | `docker compose up -d --build --force-recreate kafka-init api worker`, then `docker compose ps` | 5 services healthy |
+| 3 | Client: add a Text source | READY in a few seconds |
+| 4 | Add a PDF, a website (no title) and a YouTube link with captions | All READY, the website gets its page title |
+| 5 | Add `https://youtu.be/aaaaaaaaaaa`, then click retry | FAILED both times, "This YouTube video is unavailable" |
+| 6 | `docker compose exec postgres psql -U nexusmind -c "select s.title, s.status, count(c.id) from source s left join source_chunk c on c.source_id = s.id group by s.id;"` | READY sources have chunks, FAILED ones have 0 |
+| 7 | `docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic source.status --from-beginning --timeout-ms 5000` | PROCESSING, READY and FAILED events |
+| 8 | `docker compose stop worker`, add a Text source, `docker compose start worker` | PENDING, then READY |
+| 9 | `docker compose exec postgres psql -U nexusmind -c "update source set status='PENDING', updated_at=now() - interval '6 minutes' where title='<title>';"`, wait up to 10 minutes | FAILED, "Processing did not finish within 5 minutes" |
+| 10 | Click retry on that source | READY |
 
 ### 4.6 Ingestion graph (LangGraph)
 

@@ -1,1 +1,1 @@
-"""Worker service: Kafka consumers and timer loops (added from Phase 4)."""
+"""Worker service: Kafka consumers and the stale-job reaper."""
