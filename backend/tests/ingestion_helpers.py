@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import Any
 
 from langchain_core.embeddings import Embeddings
+from langgraph.checkpoint.memory import InMemorySaver
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -51,6 +52,19 @@ class FakeProducer:
         return [body for name, _, body in self.sent if name == topic]
 
 
+class MemoryCheckpoints:
+    """The in-memory LangGraph saver with the extras of our Postgres one."""
+
+    def __init__(self) -> None:
+        self.saver = InMemorySaver()
+
+    async def thread_ids(self) -> set[str]:
+        return {thread for thread, rows in self.saver.storage.items() if rows}
+
+    async def delete(self, thread_id: str) -> None:
+        await self.saver.adelete_thread(thread_id)
+
+
 class Rig:
     """A pipeline with fakes around it."""
 
@@ -59,8 +73,10 @@ class Rig:
         self.pinecone = FakePinecone()
         self.index = self.pinecone.fake_index
         self.embeddings = FakeEmbeddings()
+        self.checkpoints = overrides.pop("checkpoints", None) or MemoryCheckpoints()
         self.pipeline = Pipeline(
-            settings=SETTINGS,
+            settings=overrides.pop("settings", SETTINGS),
+            checkpoints=self.checkpoints,
             sessions=sessions,
             vectors=VectorStore(self.pinecone, "test"),  # type: ignore[arg-type]
             embeddings=self.embeddings,

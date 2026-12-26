@@ -15,17 +15,27 @@ from nexusmind.ingestion.extract import ExtractedContent
 HASH_KEY = "contentHash"
 
 
-def content_hash(content: ExtractedContent, settings: Settings) -> str:
-    parts = [
-        content.text,
-        content.pages,
+def _digest(parts: list[Any]) -> str:
+    return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
+
+
+def _index_settings(settings: Settings) -> list[Any]:
+    return [
         CHUNK_SIZE_TOKENS,
         CHUNK_OVERLAP_TOKENS,
         settings.embedding_model,
         settings.embedding_dimension,
         settings.pinecone_index,
     ]
-    return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
+
+
+def settings_fingerprint(settings: Settings, version: int) -> str:
+    """Saved with a checkpoint. A different value means its chunks and vectors are outdated."""
+    return _digest([version, *_index_settings(settings)])
+
+
+def content_hash(content: ExtractedContent, settings: Settings) -> str:
+    return _digest([content.text, content.pages, *_index_settings(settings)])
 
 
 def is_unchanged(metadata: dict[str, Any] | None, value: str) -> bool:

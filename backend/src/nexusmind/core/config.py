@@ -105,6 +105,8 @@ class Settings(BaseSettings):
     # at least every 4 minutes (the attempt timeout), so keep this above 240.
     stale_after_seconds: float = 300.0
     reaper_interval_seconds: float = 600.0
+    # Progress of a FAILED source is kept this long. A later retry starts from the beginning.
+    checkpoint_ttl_seconds: float = 24 * 3600
 
     # --- Limits ---
     token_quota_per_user: int = 50000
