@@ -78,11 +78,11 @@ services:
       retries: 12
       start_period: 20s
 
-  # One-shot job: create the tables, then add the demo workspace. Safe to run again.
+  # One-shot job: create the app and checkpoint tables, then add the demo workspace. Safe to run again.
   migrate:
     <<: *app
     restart: "no"
-    command: ["sh", "-c", "alembic upgrade head && python -m nexusmind.db.seed"]
+    command: ["sh", "-c", "alembic upgrade head && python -m nexusmind.ingestion.checkpoints && python -m nexusmind.db.seed"]
     depends_on:
       postgres:
         condition: service_healthy

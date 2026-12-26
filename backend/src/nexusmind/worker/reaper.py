@@ -1,4 +1,4 @@
-"""Timer loop that cleans up: stuck sources and artifacts, and expired sessions.
+"""Timer loop that cleans up: stuck sources and artifacts, expired sessions, old checkpoints.
 
 A lost event or a killed worker would leave a source PENDING or PROCESSING forever.
 FAILED gives the user a retry button instead of an endless spinner.
@@ -8,7 +8,7 @@ import asyncio
 import logging
 from datetime import datetime, timedelta
 
-from sqlalchemy import CursorResult, delete, select, update
+from sqlalchemy import CursorResult, and_, delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from nexusmind.db.models import (
@@ -20,6 +20,7 @@ from nexusmind.db.models import (
     utcnow,
 )
 from nexusmind.events import EventProducer, publish_status
+from nexusmind.ingestion.checkpoints import THREAD_PREFIX, Checkpoints, thread_id
 
 logger = logging.getLogger("nexusmind.worker.reaper")
 
@@ -34,11 +35,15 @@ class Reaper:
         *,
         stale_after: float,
         interval: float,
+        checkpoints: Checkpoints | None = None,
+        checkpoint_ttl: float = 24 * 3600,
     ) -> None:
         self._sessions = sessions
         self._producer = producer
         self._stale_after = stale_after
         self._interval = interval
+        self._checkpoints = checkpoints
+        self._checkpoint_ttl = checkpoint_ttl
 
     async def run(self) -> None:
         """Run until cancelled. It waits first, so events queued during downtime can run."""
@@ -78,6 +83,26 @@ class Reaper:
             len(artifacts),
             expired.rowcount,
         )
+        if self._checkpoints is not None:
+            await self._delete_checkpoints(self._checkpoints, now)
+
+    async def _delete_checkpoints(self, checkpoints: Checkpoints, now: datetime) -> None:
+        """Keep the progress of running sources, and of FAILED ones until the time limit."""
+        threads = {t for t in await checkpoints.thread_ids() if t.startswith(THREAD_PREFIX)}
+        if not threads:
+            return
+        failed_after = now - timedelta(seconds=self._checkpoint_ttl)
+        useful = or_(
+            Source.status.in_([SourceStatus.PENDING, SourceStatus.PROCESSING]),
+            and_(Source.status == SourceStatus.FAILED, Source.updated_at >= failed_after),
+        )
+        async with self._sessions() as db:
+            ids = [t.removeprefix(THREAD_PREFIX) for t in threads]
+            rows = await db.execute(select(Source.id).where(Source.id.in_(ids), useful))
+            keep = {thread_id(source_id) for source_id in rows.scalars()}
+        for thread in threads - keep:
+            await checkpoints.delete(thread)
+        logger.info("Reaper: %d old checkpoints deleted", len(threads - keep))
 
     async def _fail_stale(
         self, model: type[Source] | type[LearningArtifact], cutoff: datetime, message: str

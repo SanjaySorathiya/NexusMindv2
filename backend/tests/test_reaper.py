@@ -5,17 +5,20 @@ import contextlib
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from sqlalchemy import select
+from langgraph.checkpoint.base import empty_checkpoint
+from sqlalchemy import delete, select
 
-from ingestion_helpers import WORKSPACE, FakeProducer, Rig, Sessions
+from ingestion_helpers import WORKSPACE, FakeProducer, MemoryCheckpoints, Rig, Sessions
 from nexusmind.db.models import (
     ArtifactStatus,
     ArtifactType,
     AuthSession,
     LearningArtifact,
+    Source,
     SourceStatus,
 )
 from nexusmind.events import SOURCE_STATUS
+from nexusmind.llm.embeddings import EmbeddingError
 from nexusmind.worker.reaper import Reaper
 
 NOW = datetime.now(UTC)
@@ -100,3 +103,39 @@ async def test_loop_waits_first_and_survives_errors(session_factory: Sessions) -
     task.cancel()
     with contextlib.suppress(asyncio.CancelledError):
         await task
+
+
+async def test_only_useful_checkpoints_are_kept(session_factory: Sessions) -> None:
+    checkpoints = MemoryCheckpoints()
+    rig = Rig(session_factory, checkpoints=checkpoints)
+    ids = {}
+    for name, status, hours in (
+        ("running", SourceStatus.PROCESSING, 0),
+        ("failed today", SourceStatus.FAILED, 23),
+        ("failed long ago", SourceStatus.FAILED, 25),
+        ("ready", SourceStatus.READY, 0),
+        ("deleted", SourceStatus.PROCESSING, 0),
+    ):
+        ids[name] = await rig.add_source()
+        rig.embeddings.failures = 1
+        await rig.pipeline.start(ids[name])
+        with pytest.raises(EmbeddingError):
+            await rig.pipeline.run(ids[name])
+        await rig.age(ids[name], NOW - timedelta(hours=hours), status)
+    async with session_factory() as db:
+        await db.execute(delete(Source).where(Source.id == ids["deleted"]))
+        await db.commit()
+    other = {"configurable": {"thread_id": "chat:1", "checkpoint_ns": ""}}
+    await checkpoints.saver.aput(other, empty_checkpoint(), {}, {})  # type: ignore[arg-type]
+
+    reaper = Reaper(
+        session_factory,
+        FakeProducer(),
+        stale_after=300,
+        interval=600,
+        checkpoints=checkpoints,
+        checkpoint_ttl=24 * 3600,
+    )
+    await reaper.sweep()
+    kept = {f"ingest:{ids['running']}", f"ingest:{ids['failed today']}", "chat:1"}
+    assert await checkpoints.thread_ids() == kept
