@@ -2,7 +2,7 @@
 
 Reference details for the FastAPI rebuild. The task checklist lives in `TODO.md`. Old app behaviour lives in `OLD_VERSION_NOTES.md`.
 
-Last updated: 2026-12-25 (Phase 4 in progress: 4.1 to 4.5 done, manual checks passed). Resume at 4.6 in `TODO.md`.
+Last updated: 2026-12-27 (Phase 4 and 5.1 done, manual checks passed). Resume at 5.2 in `TODO.md`.
 
 ---
 
@@ -144,7 +144,7 @@ LiteLLM gotchas found:
 
 - Importing `litellm` loads `.env` into `os.environ` (DEV mode). Fixed with `LITELLM_MODE=PRODUCTION`.
 - It downloads a model price list from GitHub at startup. Fixed with `LITELLM_LOCAL_MODEL_COST_MAP=True`.
-- Both are set in `llm/__init__.py` and `tests/conftest.py`, before litellm is imported.
+- Both are set in `nexusmind/__init__.py` (since 2026-12-27) and `tests/conftest.py`, before litellm is imported. They were in `llm/__init__.py`, but `core/resources.py` imported litellm earlier, so they had no effect in `api` and `worker`. `tests/test_litellm_env.py` guards the order.
 - `Router.model_list` is deprecated. Use `router.registry().all()`.
 - Very noisy at DEBUG. `configure_logging` keeps LiteLLM at WARNING.
 
@@ -211,7 +211,7 @@ LiteLLM gotchas found:
 - Delete: Pinecone namespace first (`VectorStore.delete_workspace` since 4.4), then the row. Child rows go by `ON DELETE CASCADE`. Pinecone is best effort: a missing namespace (404) counts as done, other errors are logged and the delete still succeeds (decision 2026-12-19, same as old server).
 - Tests: 176 passing, no warnings. `tests/test_workspaces.py` has 33 tests, including a contract test against `fixtures/contract/workspaces.json` and a fake Pinecone client. Third-party warnings (`langchain_litellm` deprecations, `pydantic` ReadOnly notes) are filtered in `pyproject.toml`; warnings from our code still show.
 
-### 5.11 Phase 4 Sources and Ingestion (in progress)
+### 5.11 Phase 4 Sources and Ingestion (done)
 
 Decisions (2026-12-20):
 
@@ -291,8 +291,37 @@ Decisions (2026-12-20):
 - `worker/reaper.py`: every `REAPER_INTERVAL_SECONDS` (600), PENDING or PROCESSING rows unchanged for `STALE_AFTER_SECONDS` (300) become FAILED, for sources and artifacts. It waits one interval after a start, so events queued during downtime run first.
 - A crashed job loop stops the worker with an error, so Docker restarts it.
 - Logs hold the error type and code line only, never the message (it can hold source text).
-- Left for 4.6: saving and checking `contentHash`, checkpoints, the LangGraph graph.
 - Tests: 410 passing. Live checks: success, permanent error, wrong OpenAI key, retry, reaper, and a hard kill of the worker during a job.
+
+4.6 Ingestion graph (done, manual check passed 2026-12-27):
+
+- New dependencies: `langgraph`, `langgraph-checkpoint`, `langgraph-checkpoint-postgres`, `psycopg[binary]`.
+- `ingestion/graph.py`: nodes `store`, `extract`, `chunk`, `embed`, `index`, `finalize`. The state holds plain dicts and lists. Change `GRAPH_VERSION` when the state changes, so old checkpoints are dropped.
+- `ingestion/pipeline.py`: `run` continues at the node that failed, also after a worker restart or a user retry. A Pinecone error does not scrape the website or pay for embeddings again.
+- Checkpoints (`ingestion/checkpoints.py`): Postgres schema `langgraph`, outside Alembic, created by the `migrate` service. Thread id is `ingest:<source id>`. Other graphs use their own prefix. The saver uses psycopg, the app uses asyncpg.
+- A checkpoint made with other embedding, chunk or index settings is dropped (settings fingerprint).
+- `contentHash` is saved in the source metadata. Same text and settings: chunk, embed and index are skipped.
+- Checkpoints are deleted when the source is READY. For a FAILED source they are kept for `CHECKPOINT_TTL_SECONDS` (24 hours), then the reaper deletes them.
+- On Windows, psycopg needs the selector event loop. `core/aio.py` (`run_main`) sets it.
+- Tests: 423 passing.
+
+### 5.12 Phase 5 Chat and RAG (in progress)
+
+Decisions (2026-12-27):
+
+| Item | Decision |
+| --- | --- |
+| Web search approval (5.6) | The assistant asks in the chat, the user replies yes or no. The graph pauses with `interrupt()` and the next message resumes it. No client change. |
+| Output check (5.4) | The answer is checked in small blocks. A block is shown only after it passes. |
+| Quota (5.4) | Only the tokens of the answer call are charged, as in the old app. Guardrail and grading calls are logged for cost tracking. |
+| Build order | 5.1 to 5.6 as listed in `TODO.md`. 5.2 to 5.4 are checked with dev scripts and API calls. The UI chat works from 5.5. |
+
+5.1 Conversations (done, manual check passed 2026-12-27):
+
+- Files: `conversations/schemas.py`, `conversations/service.py`, `conversations/routes.py`. Tests: `tests/test_conversations.py` (24).
+- Body shapes, status codes and the `Conversation not found` message match `fixtures/contract/conversations.json`.
+- `save_message` stores a message and refreshes the conversation's `updated_at`, so the list shows the last active first. The chat route (5.5) will call it.
+- `Citation` is the one model for workspace and web citations. Empty fields are left out of the JSON.
 
 ## 6. Open Risks and Known Gaps
 
@@ -300,8 +329,8 @@ Decisions (2026-12-20):
 | --- | --- | --- |
 | Pinecone free plan: 100 namespaces per index | One namespace per workspace, so about 100 workspaces with sources | Upgrade the plan before real use |
 | Sparse search is English only | Known. Other languages rely on dense search. | Check in the Phase 7 retrieval evals |
-| Source deleted while the worker is indexing it | Fixed in 4.5: the last step checks the source and removes its vectors | Keep this check in the 4.6 graph |
-| A retry repeats the whole job | A website can use another Firecrawl credit | 4.6 checkpoints |
+| Source deleted while the worker is indexing it | Fixed in 4.5, kept in the 4.6 graph: the last step checks the source and removes its vectors | None |
+| A retry repeats the whole job | Fixed in 4.6: a retry continues at the failed step for 24 hours | None |
 | A source that waits over 5 minutes in a long queue can be reaped | Known. The user can retry. | Raise `WORKER_CONCURRENCY` and `KAFKA_TOPIC_PARTITIONS` together, or add workers |
 | mTLS not tested against a real SSL broker | Only certificate loading is tested | Check with MSK in Phase 9 |
 | 500 responses lack `X-Request-ID` | Known | Phase 7 |

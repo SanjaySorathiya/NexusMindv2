@@ -11,13 +11,13 @@ Task checklist for the FastAPI rebuild. Each phase has its tasks, how to check t
 - Pass the exit checkpoint before starting the next phase.
 - No commit or push without approval.
 
-**Current status:** Phases 0 to 3 done. Phase 4 in progress: 4.1 to 4.5 done (4.5 manual check passed 2026-12-25). Next: 4.6 ingestion graph (LangGraph).
+**Current status:** Phases 0 to 4 done (4.6 manual check passed 2026-12-27). Phase 5 in progress: 5.1 done (manual check passed 2026-12-27). Next: 5.2 retrieval.
 
 **Resume here:**
 
-1. Run `uv run pytest -q` in `backend/`: expect `410 passed`, no warnings.
-2. The user commits and pushes the 4.5 work by hand (check with `git status`).
-3. Start 4.6 (ingestion graph). The steps already run as plain Python in `ingestion/pipeline.py`. 4.6 moves them into LangGraph with checkpoints. Details are in `ENGINEERING_NOTES.md` section 5.11.
+1. Run `uv run pytest -q` in `backend/`: expect `449 passed`, no warnings.
+2. The user commits and pushes by hand (check with `git status`).
+3. Start 5.2 (retrieval). It needs `JINA_API_KEY` in `backend/.env` for the reranker. Old behaviour is in `OLD_VERSION_NOTES.md` sections 10 and 11.
 4. After code changes, rebuild with `docker compose up -d --build --force-recreate api worker` (a plain restart does not reload `.env`).
 
 ---
@@ -302,11 +302,13 @@ Built and manual check passed 2026-12-25. Files: `events/` (`client.py`, `setup.
 
 ### 4.6 Ingestion graph (LangGraph)
 
-- [ ] Graph nodes: store, extract, chunk, embed, index, finalize
-- [ ] Checkpointer with `langgraph-checkpoint-postgres`
-- [ ] Failure path that marks the source as failed and keeps the error
+- [x] Graph nodes: store, extract, chunk, embed, index, finalize
+- [x] Checkpointer with `langgraph-checkpoint-postgres`
+- [x] Failure path that marks the source as failed and keeps the error
 
-**Exit checkpoint:** [ ] uploading a PDF, website, YouTube link or text source produces indexed chunks through Kafka, and a failed job can be retried.
+Built 2026-12-26, manual check passed 2026-12-27. Files: `ingestion/graph.py`, `ingestion/checkpoints.py`, `core/aio.py`, plus changes in `ingestion/pipeline.py`, `ingestion/content_hash.py`, `worker/main.py`, `worker/reaper.py`. Tests: `tests/test_ingestion_graph.py`, `tests/test_checkpoints.py`, `tests/test_reaper.py` (423 passing in total).
+
+**Exit checkpoint:** [x] uploading a PDF, website, YouTube link or text source produces indexed chunks through Kafka, and a failed job can be retried.
 
 ---
 
@@ -314,11 +316,24 @@ Built and manual check passed 2026-12-25. Files: `events/` (`client.py`, `setup.
 
 ### 5.1 Conversations
 
-- [ ] `GET /api/workspaces/{id}/conversations`
-- [ ] `POST /api/workspaces/{id}/conversations`
-- [ ] `GET /api/workspaces/{id}/conversations/{conversationId}/messages`
-- [ ] `DELETE /api/workspaces/{id}/conversations/{conversationId}`
-- [ ] Message persistence with citations
+- [x] `GET /api/workspaces/{id}/conversations`
+- [x] `POST /api/workspaces/{id}/conversations`
+- [x] `GET /api/workspaces/{id}/conversations/{conversationId}/messages`
+- [x] `DELETE /api/workspaces/{id}/conversations/{conversationId}`
+- [x] Message persistence with citations
+
+Built and manual check passed 2026-12-27. Files: `conversations/` (`schemas.py`, `service.py`, `routes.py`). Tests: `tests/test_conversations.py`. Sending a message from the UI comes in 5.5.
+
+**Manual check 5.1** (run from `backend/`)
+
+| # | Step | Expect |
+| --- | --- | --- |
+| 1 | `uv run pytest -q` | `447 passed` |
+| 2 | `curl.exe -i localhost:8081/api/workspaces/x/conversations` | 401 `{"error":"Unauthorized"}` |
+| 3 | Client: open a workspace with a READY source, create a conversation from the browser console (`POST .../conversations`) | 201, the new conversation is in the chat history menu |
+| 4 | Add a question and an answer with a citation to it in Postgres, then open it from the history menu | Both messages show, the answer has `Sources · 1` |
+| 5 | Click the source in that list | The source detail opens |
+| 6 | Delete the conversation in the UI | Gone from the history, its message rows are gone too |
 
 ### 5.2 Retrieval
 
