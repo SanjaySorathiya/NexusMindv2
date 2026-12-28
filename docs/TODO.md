@@ -11,13 +11,13 @@ Task checklist for the FastAPI rebuild. Each phase has its tasks, how to check t
 - Pass the exit checkpoint before starting the next phase.
 - No commit or push without approval.
 
-**Current status:** Phases 0 to 4 done (4.6 manual check passed 2026-12-27). Phase 5 in progress: 5.1 done (manual check passed 2026-12-27). Next: 5.2 retrieval.
+**Current status:** Phases 0 to 4 done (4.6 manual check passed 2026-12-27). Phase 5 in progress: 5.1 done (manual check passed 2026-12-27), 5.2 done (manual check passed 2026-12-28). Next: 5.3.
 
 **Resume here:**
 
-1. Run `uv run pytest -q` in `backend/`: expect `449 passed`, no warnings.
+1. Run `uv run pytest -q` in `backend/`: expect `481 passed`, no warnings.
 2. The user commits and pushes by hand (check with `git status`).
-3. Start 5.2 (retrieval). It needs `JINA_API_KEY` in `backend/.env` for the reranker. Old behaviour is in `OLD_VERSION_NOTES.md` sections 10 and 11.
+3. Start 5.3 (memory and summaries) with a short design, approved by the user before any code. `MEM0_API_KEY` is set in `backend/.env`. Decisions for Phase 5 are in `ENGINEERING_NOTES.md` section 5.12. Old behaviour is in `OLD_VERSION_NOTES.md` sections 10 and 11.
 4. After code changes, rebuild with `docker compose up -d --build --force-recreate api worker` (a plain restart does not reload `.env`).
 
 ---
@@ -337,13 +337,27 @@ Built and manual check passed 2026-12-27. Files: `conversations/` (`schemas.py`,
 
 ### 5.2 Retrieval
 
-- [ ] Query embedding
-- [ ] Hybrid search: Pinecone dense plus sparse in one request (server-side rank fusion, `fusion={"type": "rrf"}`), in the workspace namespace, top-k about 20
-- [ ] Jina reranker, keep the top 5 to 8 as context
-- [ ] If the reranker fails, fall back to the hybrid order
-- [ ] Citation mapping `[1]`, `[2]` to source and page
-- [ ] Source overview fallback: when no chunks match, give the model up to 10 newest sources (title, type, status, 400-char snippet) as `[S1]` items
-- [ ] System prompt rules: plain text only (no Markdown), strict citation rules, memories never cited (see `docs/OLD_VERSION_NOTES.md` section 10)
+- [x] Query embedding
+- [x] Hybrid search: Pinecone dense plus sparse in one request (server-side rank fusion, `fusion={"type": "rrf"}`), in the workspace namespace, top-k about 20
+- [x] Jina reranker, keep the top 5 to 8 as context
+- [x] If the reranker fails, fall back to the hybrid order
+- [x] Citation mapping `[1]`, `[2]` to source and page
+- [x] Source overview fallback: when no chunks match, give the model up to 10 newest sources (title, type, status, 400-char snippet) as `[S1]` items
+- [x] System prompt rules: plain text only (no Markdown), strict citation rules, memories never cited (see `docs/OLD_VERSION_NOTES.md` section 10)
+
+Built 2026-12-27, manual check passed 2026-12-28. Files: `rag/` (`retrieve.py`, `reranker.py`, `prompt.py`), `vectorstore/store.py` (`search`), `scripts/try_retrieval.py` (dev tool). Tests: `tests/test_retrieval.py`, `tests/test_reranker.py`, `tests/test_prompt.py`, `tests/test_vectorstore.py`. The chat route uses it from 5.5.
+
+**Manual check 5.2** (run from `backend/`, steps 3 to 7 use a few OpenAI and Jina tokens)
+
+| # | Step | Expect |
+| --- | --- | --- |
+| 1 | `uv run pytest -q` | `481 passed` |
+| 2 | `uv run python scripts/try_retrieval.py` | Your workspaces with their READY source counts |
+| 3 | `uv run python scripts/try_retrieval.py <workspace id> "<question your source answers>"` | Up to 5 passages, best score first, and an answer with `[1]` style citations |
+| 4 | Same with a PDF source | The passage shows the right page |
+| 5 | Same with `"What are my sources about?"` | Usually `no passages, using the overview`, and an answer from the titles and previews |
+| 6 | Same with an unrelated question | No passages or very few, and no made-up citation |
+| 7 | Step 3 with `--no-rerank` | 5 passages with small scores (about 0.03), and still an answer |
 
 ### 5.3 Memory and summaries
 
@@ -373,7 +387,12 @@ Built and manual check passed 2026-12-27. Files: `conversations/` (`schemas.py`,
 ### 5.5 Chat graph (LangGraph)
 
 - [ ] State model (Pydantic v2): question, workspace, docs, web results, answer, citations, quota
-- [ ] Nodes: moderate, guard, route, retrieve, rerank, grade documents, generate, cite
+- [ ] Nodes: moderate, guard, route, rewrite, retrieve, rerank, grade documents, generate, cite
+- [ ] Follow-up rewriting (decision 2026-12-27): a small model call turns a follow-up such as "tell me more about it" into a full question, using the chat history
+  - [ ] Only for the search. The model and the saved message keep the user's own words.
+  - [ ] Skipped for the first message of a conversation
+  - [ ] If the call fails, search with the original message
+  - [ ] Its tokens are logged, not charged to the user quota
 - [ ] Redis cache for repeat questions on unchanged sources (key includes workspace, question and source version)
 - [ ] Checkpointer keyed by conversation ID (`thread_id`)
 - [ ] `recursion_limit` set
@@ -432,6 +451,7 @@ Built and manual check passed 2026-12-27. Files: `conversations/` (`schemas.py`,
 
 - [ ] Golden dataset: 50 to 100 Q&A pairs with expected source IDs
 - [ ] Retrieval metrics: recall@k, MRR, with and without hybrid and reranking
+- [ ] Citation check: every claim has its own marker. Include "what is missing" questions, which had no markers in the 5.2 check
 - [ ] Answer metrics with Ragas: faithfulness, answer relevance, citation accuracy
 - [ ] Judge model fixed, temperature 0
 - [ ] Check the judge against a small human-labelled sample

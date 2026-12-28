@@ -1,4 +1,4 @@
-"""Save and delete the chunks of a source in Pinecone.
+"""Save, search and delete the chunks of a source in Pinecone.
 
 The document id is `<source_id>#<chunk_index>`, so saving the same chunk twice overwrites it.
 Pinecone applies writes a moment later: a new or deleted chunk is not visible at once.
@@ -8,6 +8,7 @@ import asyncio
 import logging
 import threading
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
 
 from pinecone import Index, Pinecone
@@ -29,6 +30,15 @@ class VectorStoreError(AppError):
 
     status_code = 502
     default_message = "Could not save to the search index. Please retry."
+
+
+@dataclass(frozen=True)
+class Match:
+    """A found chunk. The score only orders the results, it is not a similarity."""
+
+    source_id: str
+    chunk_index: int
+    score: float
 
 
 def _describe(exc: Exception) -> str:
@@ -69,17 +79,19 @@ class VectorStore:
                 self._index = self._pinecone.index(self._index_name)
             return self._index
 
-    async def _run(self, action: str, call: Callable[[Index], None]) -> None:
-        def work() -> None:
-            call(self._open_index())
+    async def _run[T](
+        self, action: str, call: Callable[[Index], T], *, message: str | None = None
+    ) -> T:
+        def work() -> T:
+            return call(self._open_index())
 
         try:
-            await asyncio.to_thread(work)
+            return await asyncio.to_thread(work)
         except VectorStoreError:
             raise
         except Exception as exc:
             logger.warning("Pinecone %s failed: %s", action, _describe(exc))
-            raise VectorStoreError() from exc
+            raise VectorStoreError(message) from exc
 
     async def replace_source(
         self, workspace_id: str, source_id: str, chunks: list[Chunk], vectors: list[list[float]]
@@ -110,6 +122,34 @@ class VectorStore:
 
         if documents:
             await self._run("upsert", upsert)
+
+    async def search(
+        self, workspace_id: str, question: str, vector: list[float], *, top_k: int
+    ) -> list[Match]:
+        """Hybrid search: by meaning (dense) and by words (sparse), merged by Pinecone."""
+
+        def search(index: Index) -> list[Match]:
+            try:
+                result = index.documents.search(
+                    namespace=workspace_id,
+                    top_k=top_k,
+                    score_by=[
+                        {"type": "dense_vector", "fields": [DENSE_FIELD], "values": vector},
+                        {"type": "sparse_embed", "fields": [TEXT_FIELD], "query": question},
+                    ],
+                    fusion={"type": "rrf"},
+                )
+            except NotFoundException:  # nothing was saved in this workspace yet
+                return []
+            matches = []
+            for found in result.matches:
+                source_id, _, chunk_index = found.id.rpartition("#")
+                matches.append(Match(source_id, int(chunk_index), float(found.score or 0)))
+            return matches
+
+        return await self._run(
+            "search", search, message="Could not search your sources. Please retry."
+        )
 
     async def delete_sources(self, workspace_id: str, source_ids: list[str]) -> None:
         """Delete every chunk of these sources. A missing namespace counts as done."""

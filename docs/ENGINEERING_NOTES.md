@@ -2,7 +2,7 @@
 
 Reference details for the FastAPI rebuild. The task checklist lives in `TODO.md`. Old app behaviour lives in `OLD_VERSION_NOTES.md`.
 
-Last updated: 2026-12-27 (Phase 4 and 5.1 done, manual checks passed). Resume at 5.2 in `TODO.md`.
+Last updated: 2026-12-28 (Phase 4, 5.1 and 5.2 done, manual checks passed). Resume at 5.3 in `TODO.md`.
 
 ---
 
@@ -314,6 +314,7 @@ Decisions (2026-12-27):
 | Web search approval (5.6) | The assistant asks in the chat, the user replies yes or no. The graph pauses with `interrupt()` and the next message resumes it. No client change. |
 | Output check (5.4) | The answer is checked in small blocks. A block is shown only after it passes. |
 | Quota (5.4) | Only the tokens of the answer call are charged, as in the old app. Guardrail and grading calls are logged for cost tracking. |
+| Follow-up questions (5.5) | A small model call rewrites a follow-up into a full question before the search, using the chat history. Not charged to the user quota. If it fails, the original message is used. |
 | Build order | 5.1 to 5.6 as listed in `TODO.md`. 5.2 to 5.4 are checked with dev scripts and API calls. The UI chat works from 5.5. |
 
 5.1 Conversations (done, manual check passed 2026-12-27):
@@ -323,11 +324,26 @@ Decisions (2026-12-27):
 - `save_message` stores a message and refreshes the conversation's `updated_at`, so the list shows the last active first. The chat route (5.5) will call it.
 - `Citation` is the one model for workspace and web citations. Empty fields are left out of the JSON.
 
+5.2 Retrieval (done, manual check passed 2026-12-28):
+
+- Files: `rag/retrieve.py` (`Retriever`, `citations_of`, `source_overview`), `rag/reranker.py`, `rag/prompt.py`, `VectorStore.search`. No new dependency: Jina is called with httpx.
+- Flow: embed the question, hybrid search (top 20), load the text from Postgres, rerank, keep the best 5.
+- Postgres is the truth: a passage counts only if its source exists, is READY and is in the workspace. A deleted source is never quoted, even if its vectors are still in Pinecone.
+- `RAG_TOP_N` is 5 (range in the plan: 5 to 8). A chunk has up to 600 tokens, and the prompt is charged to the user quota. More passages mean fewer questions per user.
+- Reranker: `jina-reranker-v3.5`, no retry, 10 s limit. Without a key, or on any error, the search order is used.
+- `RERANK_MIN_SCORE` is 0.0. Measured on public text: related passages score above 0, unrelated ones below. The search score is only a rank (about 0.016 to 0.033), so there is no cutoff without the reranker. Tune it in the Phase 7 evals.
+- No passage left: the prompt gets the source overview (`[S1]` items) instead.
+- The question is cut to 4,000 characters for the search only.
+- Citation rules were made stricter on 2026-12-28: a marker on every sentence or list item, and a rule for missing information. The model still groups markers at the end of some lists, and gave none for a "what is missing" question. Measure it in the Phase 7 evals.
+- Tests: 481 passing. Live check: question, PDF page 3, exact error code, overview question, unrelated question, no reranker.
+
 ## 6. Open Risks and Known Gaps
 
 | Item | Status | Action |
 | --- | --- | --- |
 | Pinecone free plan: 100 namespaces per index | One namespace per workspace, so about 100 workspaces with sources | Upgrade the plan before real use |
+| Jina free key: 100,000 tokens per minute, 10 million in total, non-commercial use only | A question with 20 long passages uses about 11,000 tokens, so about 9 questions per minute. Above that, the search order is used. | Paid key before real use |
+| Follow-up questions ("tell me more about it") | The search sees only the last message, as in the old app, so it finds little | Planned in 5.5: rewrite the question with the chat history |
 | Sparse search is English only | Known. Other languages rely on dense search. | Check in the Phase 7 retrieval evals |
 | Source deleted while the worker is indexing it | Fixed in 4.5, kept in the 4.6 graph: the last step checks the source and removes its vectors | None |
 | A retry repeats the whole job | Fixed in 4.6: a retry continues at the failed step for 24 hours | None |

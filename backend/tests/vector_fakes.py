@@ -40,12 +40,24 @@ class FakeDocuments:
         for doc_id in [i for i, d in rows.items() if _matches(d, filter)]:
             del rows[doc_id]
 
+    def search(self, *, namespace: str, top_k: int, **request: Any) -> SimpleNamespace:
+        """Every document, in saved order. The real ranking is Pinecone's job."""
+        self.index.check()
+        self.index.searches.append({"namespace": namespace, "top_k": top_k, **request})
+        if namespace not in self.index.namespaces:
+            raise NotFoundException()
+        ids = list(self.index.namespaces[namespace])[:top_k]
+        return SimpleNamespace(
+            matches=[SimpleNamespace(id=i, score=1 / (61 + rank)) for rank, i in enumerate(ids)]
+        )
+
 
 class FakeIndex:
     def __init__(self) -> None:
         self.namespaces: dict[str, dict[str, dict[str, Any]]] = {}
         self.error: Exception | None = None
         self.reject_last = 0  # how many documents of each upsert the server refuses
+        self.searches: list[dict[str, Any]] = []
         self.documents = FakeDocuments(self)
 
     def check(self) -> None:

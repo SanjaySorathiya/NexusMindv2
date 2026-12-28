@@ -62,6 +62,13 @@ class Settings(BaseSettings):
     jina_api_key: SecretStr = SecretStr("")
     pinecone_api_key: SecretStr = SecretStr("")
     pinecone_index: str = "nexusmindv2"
+    # Chat: passages found by the search, passages kept for the answer (about 600 tokens each,
+    # charged to the user quota), and the reranker score below which a passage is unrelated.
+    rag_top_k: int = 20
+    rag_top_n: int = 5
+    rerank_model: str = "jina-reranker-v3.5"
+    rerank_min_score: float = 0.0
+    rerank_timeout_seconds: float = 10.0
 
     # --- Redis ---
     redis_url: str = "redis://localhost:6379/0"
