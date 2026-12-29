@@ -20,6 +20,7 @@ dependencies = [
     "langgraph-checkpoint>=4.3.0,<4.4",
     "langgraph-checkpoint-postgres==3.3.0",
     "litellm==1.111.1",
+    "nemoguardrails==0.25.0",
     "pinecone>=11.1.0,<12",
     "psycopg[binary]>=3.2.0",
     "pydantic-settings>=2.16.4",
@@ -68,6 +69,17 @@ asyncio_default_fixture_loop_scope = "function"
 filterwarnings = [
     "ignore::DeprecationWarning:langchain_litellm.*",
     "ignore:.*ReadOnly.*:UserWarning:pydantic.*",
+    "ignore:Use 'nim_base_url' instead:DeprecationWarning",
+    "ignore:LLMRails is deprecated:DeprecationWarning",  # see nexusmind/safety/guard.py
+]
+
+[tool.uv]
+# nemoguardrails needs fastembed only for its embedding search, which we do not use.
+# Leaving it out drops onnxruntime and pillow (CVE-2026-137940, no fix on 2026-12-29).
+# The impossible marker means: never install.
+override-dependencies = [
+    "fastembed ; sys_platform == 'never'",
+    "onnxruntime ; sys_platform == 'never'",
 ]
 
 [dependency-groups]
@@ -82,5 +94,5 @@ dev = [
 ]
 
 [[tool.mypy.overrides]]
-module = ["aiokafka", "aiokafka.*", "authlib", "authlib.*", "cloudinary", "cloudinary.*", "firecrawl", "firecrawl.*"]
+module = ["aiokafka", "aiokafka.*", "authlib", "authlib.*", "cloudinary", "cloudinary.*", "firecrawl", "firecrawl.*", "nemoguardrails", "nemoguardrails.*"]
 ignore_missing_imports = true

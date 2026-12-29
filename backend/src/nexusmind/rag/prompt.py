@@ -60,6 +60,9 @@ This workspace has no indexed source content yet, or nothing relevant was retrie
 {advice}
 Do not invent citations."""
 
+# Never part of an answer. The answer check looks for copied text from these.
+RULE_TEXTS = (_ROLE, _WEB, _MEMORIES, _PASSAGES, _OVERVIEW)
+
 
 def _passages(chunks: Sequence[RetrievedChunk]) -> str:
     blocks = []

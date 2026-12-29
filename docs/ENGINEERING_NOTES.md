@@ -2,7 +2,7 @@
 
 Reference details for the FastAPI rebuild. The task checklist lives in `TODO.md`. Old app behaviour lives in `OLD_VERSION_NOTES.md`.
 
-Last updated: 2026-12-29 (Phase 4, 5.1 and 5.2 done, manual checks passed. 5.3 built, manual check runs with 5.5). Resume at 5.4 in `TODO.md`.
+Last updated: 2026-12-29 (Phase 4, 5.1 and 5.2 done, manual checks passed. 5.3 built, manual check runs with 5.5. 5.4 done, manual check passed). Resume at 5.5 in `TODO.md`.
 
 ---
 
@@ -352,6 +352,20 @@ Decisions (2026-12-27):
 - Topics `conversation.summarize` (3 partitions) and `conversation.summarize.dlq` (1), consumer group `<group>-summaries`, one consumer. 4 tries, 120 s each. After a failure the next chat turn asks again.
 - Tests: 540 passing. Live check of the summary job through Kafka, the worker and OpenAI.
 
+5.4 Safety and quota (done, manual check passed 2026-12-29):
+
+- Files: `safety/`, `core/quota.py`, `auth/deps.py` (`UserWithQuota`). New dependency: `nemoguardrails==0.25.0`. The guard is loaded by `open_api_resources`, not by the worker.
+- Message: OpenAI moderation and the NeMo guard run in parallel. Either one gives 400 `Message flagged by content policy` with `details.categories`. An attack has the category `prompt_injection`.
+- Failure (decision 2026-12-29): moderation down means the chat continues, because the guard still runs. Guard down means 503 for the message, the passage is left out, or the answer stops.
+- Sources: hidden commands in a source were obeyed 3 times out of 15 without a check, and a stricter system prompt did not help. So each passage is checked before the model reads it. Results are cached in Redis for 30 days by text hash and prompt version.
+- Answer: blocks of about 250 characters (the first about 80), each checked while the model writes the next one. A fast check looks for the app's own keys, key patterns, and 10 words in a row copied from our rules. Then the NeMo check runs.
+- Measured: 100% on the tuned set in two runs, and 38 of 38 on new cases, which were then added to the set. One check takes about 1.1 s. In one streamed answer the first block came 1 s after the first word of the model.
+- NeMo sends usage data to NVIDIA by default. `nexusmind/__init__.py` turns it off, a test guards it.
+- NeMo keeps every checked message in memory forever (`events_history_cache`). `_NoHistory` turns that off, a test guards it. Its logs can hold user text, so its logger is at CRITICAL.
+- `fastembed` and `onnxruntime` are left out with a `uv` override. We do not use embedding search, and `fastembed` brings `pillow` 13.0.0 (CVE-2026-137940, no fix yet). The CI audit stays clean.
+- Quota: `UserWithQuota` gives 402. `record_usage` adds in the database, so parallel answers all count. Parallel requests can still pass the check together and go a little over the limit, as in the old app.
+- Tests: 645 passing. NeMo runs for real in the tests, with a fake model behind it. `scripts/try_guard.py` runs the same set against the real model.
+
 ## 6. Open Risks and Known Gaps
 
 | Item | Status | Action |
@@ -359,6 +373,8 @@ Decisions (2026-12-27):
 | Pinecone free plan: 100 namespaces per index | One namespace per workspace, so about 100 workspaces with sources | Upgrade the plan before real use |
 | Jina free key: 100,000 tokens per minute, 10 million in total, non-commercial use only | A question with 20 long passages uses about 11,000 tokens, so about 9 questions per minute. Above that, the search order is used. | Paid key before real use |
 | Follow-up questions ("tell me more about it") | The search sees only the last message, as in the old app, so it finds little | Planned in 5.5: rewrite the question with the chat history |
+| NeMo `LLMRails` is deprecated, removed in 0.27 or later | Its successor takes no custom model, so our gateway and its fallback would be lost. Pinned to 0.25.0. | Check each NeMo release. If needed, call the same prompts through our gateway, only `safety/guard.py` changes. |
+| No guard blocks every attack | The check is a small model with a prompt | Add each new attack to `tests/fixtures/safety/cases.json` and run `scripts/try_guard.py` |
 | Sparse search is English only | Known. Other languages rely on dense search. | Check in the Phase 7 retrieval evals |
 | Source deleted while the worker is indexing it | Fixed in 4.5, kept in the 4.6 graph: the last step checks the source and removes its vectors | None |
 | A retry repeats the whole job | Fixed in 4.6: a retry continues at the failed step for 24 hours | None |

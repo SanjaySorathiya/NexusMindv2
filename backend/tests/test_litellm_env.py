@@ -14,6 +14,7 @@ class Spy:
     def find_spec(self, name, path=None, target=None):
         if name == "litellm":
             print(os.environ.get("LITELLM_MODE"), os.environ.get("LITELLM_LOCAL_MODEL_COST_MAP"))
+            print(os.environ.get("NEMO_GUARDRAILS_NO_USAGE_STATS"))
             sys.stdout.flush()
             os._exit(0)
 
@@ -28,4 +29,4 @@ def test_env_is_set_before_litellm_is_imported(module: str) -> None:
     result = subprocess.run(  # noqa: S603
         [sys.executable, "-c", SCRIPT, module], env=env, capture_output=True, text=True, timeout=60
     )
-    assert result.stdout.split() == ["PRODUCTION", "True"], result.stderr
+    assert result.stdout.split() == ["PRODUCTION", "True", "1"], result.stderr

@@ -15,3 +15,5 @@ def configure_logging(level: str) -> None:
     logging.getLogger("nexusmind").setLevel(level.upper())
     for name in _NOISY_LOGGERS:
         logging.getLogger(name).setLevel(logging.WARNING)
+    # Its INFO and ERROR logs can hold the text of user messages. We log failures ourselves.
+    logging.getLogger("nemoguardrails").setLevel(logging.CRITICAL)
