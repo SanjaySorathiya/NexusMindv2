@@ -22,12 +22,15 @@ POLL_MS = 1000
 Handler = Callable[[bytes | None], Awaitable[None]]
 
 
-def create_consumer(settings: Settings, max_job_seconds: float) -> AIOKafkaConsumer:
+def create_consumer(
+    settings: Settings, max_job_seconds: float, *, group_suffix: str = ""
+) -> AIOKafkaConsumer:
+    """`group_suffix`: its own group for another kind of job, so they never wait on each other."""
     # Kafka must not take the partition away while a long job runs.
     max_job_ms = int((max_job_seconds + 60) * 1000)
     return AIOKafkaConsumer(
         **kafka_options(settings),
-        group_id=settings.kafka_consumer_group,
+        group_id=settings.kafka_consumer_group + group_suffix,
         enable_auto_commit=False,
         auto_offset_reset="earliest",
         max_poll_interval_ms=max_job_ms,

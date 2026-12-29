@@ -1,7 +1,7 @@
 """Entry point `nexusmind-worker`: background service for Kafka jobs.
 
 It shares the settings and the clients (database, Redis, Kafka, LLM) with the API.
-It runs the `source.created` consumers and the stale-job reaper.
+It runs the `source.created` and `conversation.summarize` consumers and the stale-job reaper.
 """
 
 import asyncio
@@ -13,17 +13,21 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from nexusmind.conversations.summary import MAX_SUMMARY_TOKENS, Summarizer
 from nexusmind.core.aio import run_main
 from nexusmind.core.config import Settings, get_settings
 from nexusmind.core.logging import configure_logging
 from nexusmind.core.resources import AppResources, ResourceFactory, open_resources
-from nexusmind.events import SOURCE_CREATED
+from nexusmind.events import CONVERSATION_SUMMARIZE, SOURCE_CREATED
 from nexusmind.ingestion.checkpoints import PostgresCheckpoints
 from nexusmind.ingestion.pipeline import Pipeline
+from nexusmind.llm import create_chat_model
 from nexusmind.llm.embeddings import create_embedding_model
 from nexusmind.worker.consumer import ConsumerLoop, create_consumer
 from nexusmind.worker.reaper import Reaper
 from nexusmind.worker.source_jobs import MAX_JOB_SECONDS, SourceJobs
+from nexusmind.worker.summary_jobs import MAX_JOB_SECONDS as MAX_SUMMARY_SECONDS
+from nexusmind.worker.summary_jobs import SummaryJobs
 
 logger = logging.getLogger("nexusmind.worker")
 
@@ -65,8 +69,9 @@ def create_jobs(settings: Settings, resources: AppResources) -> list[Job]:
     """The consumers and the reaper. Raises if a client or a setting is missing."""
     sessions, vectors = resources.db_session_factory, resources.vectors
     checkpoints = resources.checkpoints if isinstance(resources, WorkerResources) else None
-    if sessions is None or vectors is None or checkpoints is None:
-        raise RuntimeError("The worker needs the database, Pinecone and the checkpoint store")
+    router = resources.llm_router
+    if sessions is None or vectors is None or checkpoints is None or router is None:
+        raise RuntimeError("The worker needs the database, Pinecone, the LLM and the checkpoints")
     pipeline = Pipeline(
         settings=settings,
         sessions=sessions,
@@ -89,6 +94,16 @@ def create_jobs(settings: Settings, resources: AppResources) -> list[Job]:
         )
         for _ in range(settings.worker_concurrency)
     ]
+    summarizer = Summarizer(
+        sessions, create_chat_model(router, temperature=0, max_tokens=MAX_SUMMARY_TOKENS)
+    )
+    consumers.append(
+        ConsumerLoop(
+            create_consumer(settings, MAX_SUMMARY_SECONDS, group_suffix="-summaries"),
+            [CONVERSATION_SUMMARIZE],
+            SummaryJobs(summarizer, resources.kafka_producer).handle,
+        )
+    )
     return [*(consumer.run() for consumer in consumers), reaper.run()]
 
 

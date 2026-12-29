@@ -11,13 +11,13 @@ Task checklist for the FastAPI rebuild. Each phase has its tasks, how to check t
 - Pass the exit checkpoint before starting the next phase.
 - No commit or push without approval.
 
-**Current status:** Phases 0 to 3 done. Phase 4 in progress: 4.1 to 4.5 done (4.5 manual check passed 2026-12-25). Next: 4.6 ingestion graph (LangGraph).
+**Current status:** Phases 0 to 4 done (4.6 manual check passed 2026-12-27). Phase 5 in progress: 5.1 done (manual check passed 2026-12-27), 5.2 done (manual check passed 2026-12-28), 5.3 built 2026-12-29 (manual check moved to 5.5, when the chat works). Next: 5.4.
 
 **Resume here:**
 
-1. Run `uv run pytest -q` in `backend/`: expect `410 passed`, no warnings.
-2. The user commits and pushes the 4.5 work by hand (check with `git status`).
-3. Start 4.6 (ingestion graph). The steps already run as plain Python in `ingestion/pipeline.py`. 4.6 moves them into LangGraph with checkpoints. Details are in `ENGINEERING_NOTES.md` section 5.11.
+1. Run `uv run pytest -q` in `backend/`: expect `540 passed`, no warnings.
+2. The user commits and pushes by hand (check with `git status`).
+3. Start 5.4 (safety and quota) with a short design, approved by the user before any code. The 5.3 boxes stay open until its manual check passes in 5.5. Decisions for Phase 5 are in `ENGINEERING_NOTES.md` section 5.12. Old behaviour is in `OLD_VERSION_NOTES.md` sections 10 and 11.
 4. After code changes, rebuild with `docker compose up -d --build --force-recreate api worker` (a plain restart does not reload `.env`).
 
 ---
@@ -302,11 +302,13 @@ Built and manual check passed 2026-12-25. Files: `events/` (`client.py`, `setup.
 
 ### 4.6 Ingestion graph (LangGraph)
 
-- [ ] Graph nodes: store, extract, chunk, embed, index, finalize
-- [ ] Checkpointer with `langgraph-checkpoint-postgres`
-- [ ] Failure path that marks the source as failed and keeps the error
+- [x] Graph nodes: store, extract, chunk, embed, index, finalize
+- [x] Checkpointer with `langgraph-checkpoint-postgres`
+- [x] Failure path that marks the source as failed and keeps the error
 
-**Exit checkpoint:** [ ] uploading a PDF, website, YouTube link or text source produces indexed chunks through Kafka, and a failed job can be retried.
+Built 2026-12-26, manual check passed 2026-12-27. Files: `ingestion/graph.py`, `ingestion/checkpoints.py`, `core/aio.py`, plus changes in `ingestion/pipeline.py`, `ingestion/content_hash.py`, `worker/main.py`, `worker/reaper.py`. Tests: `tests/test_ingestion_graph.py`, `tests/test_checkpoints.py`, `tests/test_reaper.py` (423 passing in total).
+
+**Exit checkpoint:** [x] uploading a PDF, website, YouTube link or text source produces indexed chunks through Kafka, and a failed job can be retried.
 
 ---
 
@@ -314,21 +316,48 @@ Built and manual check passed 2026-12-25. Files: `events/` (`client.py`, `setup.
 
 ### 5.1 Conversations
 
-- [ ] `GET /api/workspaces/{id}/conversations`
-- [ ] `POST /api/workspaces/{id}/conversations`
-- [ ] `GET /api/workspaces/{id}/conversations/{conversationId}/messages`
-- [ ] `DELETE /api/workspaces/{id}/conversations/{conversationId}`
-- [ ] Message persistence with citations
+- [x] `GET /api/workspaces/{id}/conversations`
+- [x] `POST /api/workspaces/{id}/conversations`
+- [x] `GET /api/workspaces/{id}/conversations/{conversationId}/messages`
+- [x] `DELETE /api/workspaces/{id}/conversations/{conversationId}`
+- [x] Message persistence with citations
+
+Built and manual check passed 2026-12-27. Files: `conversations/` (`schemas.py`, `service.py`, `routes.py`). Tests: `tests/test_conversations.py`. Sending a message from the UI comes in 5.5.
+
+**Manual check 5.1** (run from `backend/`)
+
+| # | Step | Expect |
+| --- | --- | --- |
+| 1 | `uv run pytest -q` | `447 passed` |
+| 2 | `curl.exe -i localhost:8081/api/workspaces/x/conversations` | 401 `{"error":"Unauthorized"}` |
+| 3 | Client: open a workspace with a READY source, create a conversation from the browser console (`POST .../conversations`) | 201, the new conversation is in the chat history menu |
+| 4 | Add a question and an answer with a citation to it in Postgres, then open it from the history menu | Both messages show, the answer has `Sources · 1` |
+| 5 | Click the source in that list | The source detail opens |
+| 6 | Delete the conversation in the UI | Gone from the history, its message rows are gone too |
 
 ### 5.2 Retrieval
 
-- [ ] Query embedding
-- [ ] Hybrid search: Pinecone dense plus sparse in one request (server-side rank fusion, `fusion={"type": "rrf"}`), in the workspace namespace, top-k about 20
-- [ ] Jina reranker, keep the top 5 to 8 as context
-- [ ] If the reranker fails, fall back to the hybrid order
-- [ ] Citation mapping `[1]`, `[2]` to source and page
-- [ ] Source overview fallback: when no chunks match, give the model up to 10 newest sources (title, type, status, 400-char snippet) as `[S1]` items
-- [ ] System prompt rules: plain text only (no Markdown), strict citation rules, memories never cited (see `docs/OLD_VERSION_NOTES.md` section 10)
+- [x] Query embedding
+- [x] Hybrid search: Pinecone dense plus sparse in one request (server-side rank fusion, `fusion={"type": "rrf"}`), in the workspace namespace, top-k about 20
+- [x] Jina reranker, keep the top 5 to 8 as context
+- [x] If the reranker fails, fall back to the hybrid order
+- [x] Citation mapping `[1]`, `[2]` to source and page
+- [x] Source overview fallback: when no chunks match, give the model up to 10 newest sources (title, type, status, 400-char snippet) as `[S1]` items
+- [x] System prompt rules: plain text only (no Markdown), strict citation rules, memories never cited (see `docs/OLD_VERSION_NOTES.md` section 10)
+
+Built 2026-12-27, manual check passed 2026-12-28. Files: `rag/` (`retrieve.py`, `reranker.py`, `prompt.py`), `vectorstore/store.py` (`search`), `scripts/try_retrieval.py` (dev tool). Tests: `tests/test_retrieval.py`, `tests/test_reranker.py`, `tests/test_prompt.py`, `tests/test_vectorstore.py`. The chat route uses it from 5.5.
+
+**Manual check 5.2** (run from `backend/`, steps 3 to 7 use a few OpenAI and Jina tokens)
+
+| # | Step | Expect |
+| --- | --- | --- |
+| 1 | `uv run pytest -q` | `481 passed` |
+| 2 | `uv run python scripts/try_retrieval.py` | Your workspaces with their READY source counts |
+| 3 | `uv run python scripts/try_retrieval.py <workspace id> "<question your source answers>"` | Up to 5 passages, best score first, and an answer with `[1]` style citations |
+| 4 | Same with a PDF source | The passage shows the right page |
+| 5 | Same with `"What are my sources about?"` | Usually `no passages, using the overview`, and an answer from the titles and previews |
+| 6 | Same with an unrelated question | No passages or very few, and no made-up citation |
+| 7 | Step 3 with `--no-rerank` | 5 passages with small scores (about 0.03), and still an answer |
 
 ### 5.3 Memory and summaries
 
@@ -346,6 +375,21 @@ Built and manual check passed 2026-12-25. Files: `events/` (`client.py`, `setup.
   - [ ] `DELETE /api/memories/{memoryId}`
   - [ ] Return 201 on create, 200 on update and 404 after delete (the old server returned 500 for these, see `docs/OLD_VERSION_NOTES.md` issue 17)
 
+Built 2026-12-29, not ticked: the manual check runs together with 5.5 (user decision 2026-12-29). Files: `memory/`, `conversations/summary.py`, `worker/summary_jobs.py`. Tests: `tests/test_memory.py`, `tests/test_summary.py`. The chat route (5.5) must call `MemoryStore.for_chat`, `MemoryStore.learn`, `queue_summary_if_due` and `recent_messages`.
+
+**Manual check 5.3** (run with 5.5, in the client)
+
+| # | Step | Expect |
+| --- | --- | --- |
+| 1 | `uv run pytest -q` in `backend/` | All pass |
+| 2 | `POST /api/memories` with `{"memory": "I prefer short answers"}` from the browser console, then list, search, get, update | 201, then 200 each |
+| 3 | Ask a question in the chat | The answer follows the note and does not cite it |
+| 4 | Delete the memory, then get it | 204, then 404 |
+| 5 | Tell the chat a fact about you, wait a minute, `GET /api/memories` | A `learned` memory with this `workspaceId` |
+| 6 | Ask about that fact in another workspace | The chat does not know it |
+| 7 | Send 4 questions in one chat, then `GET .../conversations` | `summary` is filled, `summaryMessageCount` is 8 |
+| 8 | Send 4 more | `summaryMessageCount` is 16, the summary still covers the first topics |
+
 ### 5.4 Safety and quota
 
 - [ ] Input moderation (OpenAI moderation API)
@@ -358,7 +402,12 @@ Built and manual check passed 2026-12-25. Files: `events/` (`client.py`, `setup.
 ### 5.5 Chat graph (LangGraph)
 
 - [ ] State model (Pydantic v2): question, workspace, docs, web results, answer, citations, quota
-- [ ] Nodes: moderate, guard, route, retrieve, rerank, grade documents, generate, cite
+- [ ] Nodes: moderate, guard, route, rewrite, retrieve, rerank, grade documents, generate, cite
+- [ ] Follow-up rewriting (decision 2026-12-27): a small model call turns a follow-up such as "tell me more about it" into a full question, using the chat history
+  - [ ] Only for the search. The model and the saved message keep the user's own words.
+  - [ ] Skipped for the first message of a conversation
+  - [ ] If the call fails, search with the original message
+  - [ ] Its tokens are logged, not charged to the user quota
 - [ ] Redis cache for repeat questions on unchanged sources (key includes workspace, question and source version)
 - [ ] Checkpointer keyed by conversation ID (`thread_id`)
 - [ ] `recursion_limit` set
@@ -417,6 +466,7 @@ Built and manual check passed 2026-12-25. Files: `events/` (`client.py`, `setup.
 
 - [ ] Golden dataset: 50 to 100 Q&A pairs with expected source IDs
 - [ ] Retrieval metrics: recall@k, MRR, with and without hybrid and reranking
+- [ ] Citation check: every claim has its own marker. Include "what is missing" questions, which had no markers in the 5.2 check
 - [ ] Answer metrics with Ragas: faithfulness, answer relevance, citation accuracy
 - [ ] Judge model fixed, temperature 0
 - [ ] Check the judge against a small human-labelled sample

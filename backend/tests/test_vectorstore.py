@@ -193,3 +193,39 @@ def test_v1_index_is_never_used() -> None:
     with pytest.raises(RuntimeError, match="v1"):
         _setup(indexes, name="nexusmind")
     assert indexes.created == []
+
+
+# --- search -------------------------------------------------------------------
+
+
+async def test_search_fuses_the_dense_and_sparse_rankings(
+    store: VectorStore, pinecone: FakePinecone
+) -> None:
+    await _add(store, "s1", "zero", "one", "two")
+    matches = await store.search(WS, "a question", [0.3, 0.4], top_k=2)
+    assert [(m.source_id, m.chunk_index) for m in matches] == [("s1", 0), ("s1", 1)]
+    assert matches[0].score > matches[1].score
+    assert pinecone.fake_index.searches == [
+        {
+            "namespace": WS,
+            "top_k": 2,
+            "score_by": [
+                {"type": "dense_vector", "fields": ["embedding"], "values": [0.3, 0.4]},
+                {"type": "sparse_embed", "fields": ["chunk_text"], "query": "a question"},
+            ],
+            "fusion": {"type": "rrf"},
+        }
+    ]
+
+
+async def test_search_in_a_workspace_without_sources_finds_nothing(store: VectorStore) -> None:
+    assert await store.search("empty", "a question", [0.3, 0.4], top_k=2) == []
+
+
+async def test_search_failure_has_its_own_message(
+    store: VectorStore, pinecone: FakePinecone
+) -> None:
+    pinecone.fake_index.error = RuntimeError("secret detail")
+    with pytest.raises(VectorStoreError) as error:
+        await store.search(WS, "a question", [0.3, 0.4], top_k=2)
+    assert error.value.message == "Could not search your sources. Please retry."
