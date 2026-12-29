@@ -16,7 +16,7 @@ from nexusmind.auth.routes import router as auth_router
 from nexusmind.conversations.routes import router as conversations_router
 from nexusmind.core.config import Settings, get_settings
 from nexusmind.core.request_id import REQUEST_ID_HEADER, RequestIDMiddleware
-from nexusmind.core.resources import ResourceFactory, open_resources
+from nexusmind.core.resources import ResourceFactory, open_api_resources
 from nexusmind.memory.routes import router as memory_router
 from nexusmind.sources.routes import router as sources_router
 from nexusmind.workspaces.routes import router as workspaces_router
@@ -24,7 +24,7 @@ from nexusmind.workspaces.routes import router as workspaces_router
 
 def create_app(
     settings: Settings | None = None,
-    resource_factory: ResourceFactory = open_resources,
+    resource_factory: ResourceFactory = open_api_resources,
 ) -> FastAPI:
     """Build the app. Tests pass their own `settings` and `resource_factory`."""
     settings = settings or get_settings()

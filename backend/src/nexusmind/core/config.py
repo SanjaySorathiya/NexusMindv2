@@ -55,6 +55,8 @@ class Settings(BaseSettings):
     openai_api_key: SecretStr = SecretStr("")
     anthropic_api_key: SecretStr = SecretStr("")
 
+    moderation_timeout_seconds: float = 5.0
+
     # --- Embeddings and retrieval ---
     embedding_provider: Literal["openai", "jina"] = "openai"
     embedding_model: str = "text-embedding-3-small"

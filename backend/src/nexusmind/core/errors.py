@@ -46,6 +46,19 @@ class ConflictError(AppError):
     default_message = "Conflict"
 
 
+class ContentPolicyError(AppError):
+    status_code = 400
+    default_message = "Message flagged by content policy"
+
+    def __init__(self, categories: list[str]) -> None:
+        super().__init__(details={"categories": categories})
+
+
+class SafetyUnavailableError(AppError):
+    status_code = 503
+    default_message = "The safety check is not available. Please retry."
+
+
 class QuotaExceededError(AppError):
     status_code = 402
     default_message = "Token quota exceeded"

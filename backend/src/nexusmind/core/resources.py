@@ -2,6 +2,7 @@
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import httpx
 from aiokafka import AIOKafkaProducer
@@ -18,6 +19,9 @@ from nexusmind.llm import build_router
 from nexusmind.memory import MemoryStore
 from nexusmind.vectorstore import VectorStore
 
+if TYPE_CHECKING:
+    from nexusmind.safety import Guard, Moderator
+
 
 @dataclass
 class AppResources:
@@ -32,6 +36,8 @@ class AppResources:
     cache: Cache | None = None
     llm_router: Router | None = None
     memory: MemoryStore | None = None  # also None without MEM0_API_KEY
+    guard: "Guard | None" = None  # api only
+    moderator: "Moderator | None" = None  # api only
 
     async def close(self) -> None:
         if self.kafka_producer is not None:
@@ -82,6 +88,27 @@ async def open_resources(settings: Settings) -> AppResources:
         producer = AIOKafkaProducer(**kafka_options(settings))
         await producer.start()
         resources.kafka_producer = producer
+    except Exception:
+        await resources.close()
+        raise
+    return resources
+
+
+async def open_api_resources(settings: Settings) -> AppResources:
+    """The shared clients plus the chat safety checks, which the worker does not need."""
+    resources = await open_resources(settings)
+    try:
+        # Imported here: NeMo Guardrails takes about 3 s to load.
+        from nexusmind.safety.guard import GatewayModel, Guard
+        from nexusmind.safety.moderation import Moderator
+
+        assert resources.llm_router is not None and resources.http is not None  # noqa: S101
+        resources.guard = Guard(GatewayModel(resources.llm_router))
+        resources.moderator = Moderator(
+            resources.http,
+            api_key=settings.openai_api_key.get_secret_value(),
+            timeout=settings.moderation_timeout_seconds,
+        )
     except Exception:
         await resources.close()
         raise

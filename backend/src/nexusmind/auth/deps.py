@@ -3,6 +3,7 @@
 Use them like this:
 - A route that needs the user: `user: CurrentUser`
 - A whole router that needs sign-in: `APIRouter(dependencies=require_auth)`
+- A route that spends AI tokens: `user: UserWithQuota` (402 when the budget is used up)
 - A route on one workspace: `ws: OwnedWorkspace` (404 if the workspace is not the user's)
 """
 
@@ -13,6 +14,7 @@ from sqlalchemy import select
 
 from nexusmind.api.deps import DbSession
 from nexusmind.auth.sessions import SESSION_COOKIE_NAME, find_user_by_cookie
+from nexusmind.core.quota import ensure_quota
 from nexusmind.db.models import User, Workspace
 
 
@@ -31,6 +33,14 @@ async def get_current_user(request: Request, db: DbSession) -> User:
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
 require_auth = [Depends(get_current_user)]
+
+
+async def get_user_with_quota(request: Request, user: CurrentUser) -> User:
+    ensure_quota(user, request.app.state.settings.token_quota_per_user)
+    return user
+
+
+UserWithQuota = Annotated[User, Depends(get_user_with_quota)]
 
 
 async def get_owned_workspace(
