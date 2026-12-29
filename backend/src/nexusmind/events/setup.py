@@ -13,7 +13,13 @@ from aiokafka.errors import TopicAlreadyExistsError, for_code
 from nexusmind.core.config import get_settings
 from nexusmind.core.logging import configure_logging
 from nexusmind.events.client import kafka_options
-from nexusmind.events.topics import SOURCE_CREATED, SOURCE_CREATED_DLQ, SOURCE_STATUS
+from nexusmind.events.topics import (
+    CONVERSATION_SUMMARIZE,
+    CONVERSATION_SUMMARIZE_DLQ,
+    SOURCE_CREATED,
+    SOURCE_CREATED_DLQ,
+    SOURCE_STATUS,
+)
 
 logger = logging.getLogger("nexusmind.events.setup")
 
@@ -28,7 +34,13 @@ class Admin(Protocol):
 
 async def ensure_topics(admin: Admin, *, partitions: int, replication: int) -> list[str]:
     """Create missing topics and add missing partitions. Returns the changed topic names."""
-    wanted = {SOURCE_CREATED: partitions, SOURCE_STATUS: partitions, SOURCE_CREATED_DLQ: 1}
+    wanted = {
+        SOURCE_CREATED: partitions,
+        SOURCE_STATUS: partitions,
+        SOURCE_CREATED_DLQ: 1,
+        CONVERSATION_SUMMARIZE: partitions,
+        CONVERSATION_SUMMARIZE_DLQ: 1,
+    }
     # Describe every topic: asking for a missing one by name can make the broker create it.
     existing = {t["topic"]: len(t["partitions"]) for t in await admin.describe_topics()}
 

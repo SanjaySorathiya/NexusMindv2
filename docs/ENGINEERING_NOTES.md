@@ -2,7 +2,7 @@
 
 Reference details for the FastAPI rebuild. The task checklist lives in `TODO.md`. Old app behaviour lives in `OLD_VERSION_NOTES.md`.
 
-Last updated: 2026-12-28 (Phase 4, 5.1 and 5.2 done, manual checks passed). Resume at 5.3 in `TODO.md`.
+Last updated: 2026-12-29 (Phase 4, 5.1 and 5.2 done, manual checks passed. 5.3 built, manual check runs with 5.5). Resume at 5.4 in `TODO.md`.
 
 ---
 
@@ -36,7 +36,7 @@ Target roles: AI Engineer, Forward Deployed Engineer. Priority is speed: build p
 | Guardrails | OpenAI moderation plus NVIDIA NeMo Guardrails, with prompt-injection tests |
 | ORM | SQLAlchemy 2 + Alembic |
 | PDF extraction | pypdf (BSD) |
-| Memory | Mem0 (Python SDK) |
+| Memory | Mem0, called with httpx (decision 2026-12-29, replaces the Python SDK) |
 | Web search | Tavily (opt-in) |
 | Other services | Firecrawl, Cloudinary, OpenAI (Python SDKs) |
 | Connector | Google Drive (one connector), moved to Phase 11 (decision 2026-12-20) |
@@ -336,6 +336,21 @@ Decisions (2026-12-27):
 - The question is cut to 4,000 characters for the search only.
 - Citation rules were made stricter on 2026-12-28: a marker on every sentence or list item, and a rule for missing information. The model still groups markers at the end of some lists, and gave none for a "what is missing" question. Measure it in the Phase 7 evals.
 - Tests: 481 passing. Live check: question, PDF page 3, exact error code, overview question, unrelated question, no reranker.
+
+5.3 Memory and summaries (built 2026-12-29, manual check pending, runs with 5.5):
+
+- Files: `memory/` (`client.py`, `schemas.py`, `routes.py`), `conversations/summary.py`, `worker/summary_jobs.py`. No new dependency.
+- Why no Mem0 SDK: by default it sends usage data with the account email to PostHog, it makes a blocking call at startup, and it installs unused packages (`qdrant-client`, `posthog`).
+- Live Mem0 behaviour (2026-12-29): create with `infer=False` returns the id at once, update returns the full record, a deleted id gives 404, an id that is not a UUID gives 400 (answered as 404 here).
+- Ownership: every record is checked against the user id. Another user's memory is 404.
+- Without `MEM0_API_KEY` memory is off: empty lists, 404 for ids, 503 on create. A Mem0 failure is 502 on the endpoints. The chat continues without memory (3 s limit).
+- `MemoryStore.for_chat` returns up to 8 texts: learned memories of this workspace, plus the user's manual notes. Untagged learned memories are left out.
+- `MemoryStore.learn` runs after each answer only (decision 2026-12-29). The old summary job also sent messages, without a workspace tag.
+- Summary: due when 8 messages are not covered yet (not `count % 8`, which never matches after an odd count). The job gets the previous summary plus the new messages only (decision 2026-12-29), so the cost does not grow. A repeated event does nothing.
+- The first prompt lost old facts in the second round. The new one was measured with 6 runs of 4 rounds: all 7 checked facts kept, 167 to 226 words. Add it to the Phase 7 evals.
+- `recent_messages`: the last 12 after a summary exists, plus any older message the summary does not cover yet.
+- Topics `conversation.summarize` (3 partitions) and `conversation.summarize.dlq` (1), consumer group `<group>-summaries`, one consumer. 4 tries, 120 s each. After a failure the next chat turn asks again.
+- Tests: 540 passing. Live check of the summary job through Kafka, the worker and OpenAI.
 
 ## 6. Open Risks and Known Gaps
 

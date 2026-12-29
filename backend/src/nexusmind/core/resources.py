@@ -15,6 +15,7 @@ from nexusmind.core.config import Settings
 from nexusmind.db.session import check_database, create_engine, create_session_factory
 from nexusmind.events.client import kafka_options
 from nexusmind.llm import build_router
+from nexusmind.memory import MemoryStore
 from nexusmind.vectorstore import VectorStore
 
 
@@ -30,6 +31,7 @@ class AppResources:
     db_session_factory: async_sessionmaker[AsyncSession] | None = None
     cache: Cache | None = None
     llm_router: Router | None = None
+    memory: MemoryStore | None = None  # also None without MEM0_API_KEY
 
     async def close(self) -> None:
         if self.kafka_producer is not None:
@@ -51,10 +53,12 @@ async def open_resources(settings: Settings) -> AppResources:
     llm_router = build_router(settings)  # fails before any client is opened
     redis = Redis.from_url(settings.redis_url, decode_responses=True)
     engine = create_engine(settings.database_url)
+    http = httpx.AsyncClient(timeout=httpx.Timeout(settings.llm_timeout_seconds))
+    mem0_key = settings.mem0_api_key.get_secret_value()
     resources = AppResources(
         db_engine=engine,
         db_session_factory=create_session_factory(engine),
-        http=httpx.AsyncClient(timeout=httpx.Timeout(settings.llm_timeout_seconds)),
+        http=http,
         redis=redis,
         cache=Cache(
             redis,
@@ -66,6 +70,9 @@ async def open_resources(settings: Settings) -> AppResources:
             settings.pinecone_index,
         ),
         llm_router=llm_router,
+        memory=MemoryStore(http, api_key=mem0_key, timeout=settings.mem0_timeout_seconds)
+        if mem0_key
+        else None,
     )
     try:
         assert resources.redis is not None  # noqa: S101

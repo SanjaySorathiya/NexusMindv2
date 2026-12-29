@@ -36,7 +36,7 @@ def _parse(raw: bytes | None) -> dict[str, Any] | None:
     return event if all(isinstance(value, str) and value for value in ids) else None
 
 
-def _where(exc: BaseException) -> str:
+def describe_error(exc: BaseException) -> str:
     """Error type and code line. The message is left out: it can hold source text or keys."""
     frames = traceback.extract_tb(exc.__traceback__)
     place = f" at {frames[-1].filename}:{frames[-1].lineno}" if frames else ""
@@ -80,7 +80,9 @@ class SourceJobs:
                 return
             except Exception as exc:
                 message = exc.message if isinstance(exc, AppError) else GENERIC_ERROR
-                logger.warning("Source %s, try %d failed: %s", source_id, attempt, _where(exc))
+                logger.warning(
+                    "Source %s, try %d failed: %s", source_id, attempt, describe_error(exc)
+                )
                 if isinstance(exc, ExtractionError) and not isinstance(
                     exc, TemporaryExtractionError
                 ):

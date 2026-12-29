@@ -11,13 +11,13 @@ Task checklist for the FastAPI rebuild. Each phase has its tasks, how to check t
 - Pass the exit checkpoint before starting the next phase.
 - No commit or push without approval.
 
-**Current status:** Phases 0 to 4 done (4.6 manual check passed 2026-12-27). Phase 5 in progress: 5.1 done (manual check passed 2026-12-27), 5.2 done (manual check passed 2026-12-28). Next: 5.3.
+**Current status:** Phases 0 to 4 done (4.6 manual check passed 2026-12-27). Phase 5 in progress: 5.1 done (manual check passed 2026-12-27), 5.2 done (manual check passed 2026-12-28), 5.3 built 2026-12-29 (manual check moved to 5.5, when the chat works). Next: 5.4.
 
 **Resume here:**
 
-1. Run `uv run pytest -q` in `backend/`: expect `481 passed`, no warnings.
+1. Run `uv run pytest -q` in `backend/`: expect `540 passed`, no warnings.
 2. The user commits and pushes by hand (check with `git status`).
-3. Start 5.3 (memory and summaries) with a short design, approved by the user before any code. `MEM0_API_KEY` is set in `backend/.env`. Decisions for Phase 5 are in `ENGINEERING_NOTES.md` section 5.12. Old behaviour is in `OLD_VERSION_NOTES.md` sections 10 and 11.
+3. Start 5.4 (safety and quota) with a short design, approved by the user before any code. The 5.3 boxes stay open until its manual check passes in 5.5. Decisions for Phase 5 are in `ENGINEERING_NOTES.md` section 5.12. Old behaviour is in `OLD_VERSION_NOTES.md` sections 10 and 11.
 4. After code changes, rebuild with `docker compose up -d --build --force-recreate api worker` (a plain restart does not reload `.env`).
 
 ---
@@ -374,6 +374,21 @@ Built 2026-12-27, manual check passed 2026-12-28. Files: `rag/` (`retrieve.py`, 
   - [ ] `PATCH /api/memories/{memoryId}`
   - [ ] `DELETE /api/memories/{memoryId}`
   - [ ] Return 201 on create, 200 on update and 404 after delete (the old server returned 500 for these, see `docs/OLD_VERSION_NOTES.md` issue 17)
+
+Built 2026-12-29, not ticked: the manual check runs together with 5.5 (user decision 2026-12-29). Files: `memory/`, `conversations/summary.py`, `worker/summary_jobs.py`. Tests: `tests/test_memory.py`, `tests/test_summary.py`. The chat route (5.5) must call `MemoryStore.for_chat`, `MemoryStore.learn`, `queue_summary_if_due` and `recent_messages`.
+
+**Manual check 5.3** (run with 5.5, in the client)
+
+| # | Step | Expect |
+| --- | --- | --- |
+| 1 | `uv run pytest -q` in `backend/` | All pass |
+| 2 | `POST /api/memories` with `{"memory": "I prefer short answers"}` from the browser console, then list, search, get, update | 201, then 200 each |
+| 3 | Ask a question in the chat | The answer follows the note and does not cite it |
+| 4 | Delete the memory, then get it | 204, then 404 |
+| 5 | Tell the chat a fact about you, wait a minute, `GET /api/memories` | A `learned` memory with this `workspaceId` |
+| 6 | Ask about that fact in another workspace | The chat does not know it |
+| 7 | Send 4 questions in one chat, then `GET .../conversations` | `summary` is filled, `summaryMessageCount` is 8 |
+| 8 | Send 4 more | `summaryMessageCount` is 16, the summary still covers the first topics |
 
 ### 5.4 Safety and quota
 

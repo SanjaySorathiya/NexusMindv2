@@ -14,7 +14,13 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 
 from nexusmind.core.config import TestSettings
-from nexusmind.events import SOURCE_CREATED, SOURCE_CREATED_DLQ, SOURCE_STATUS
+from nexusmind.events import (
+    CONVERSATION_SUMMARIZE,
+    CONVERSATION_SUMMARIZE_DLQ,
+    SOURCE_CREATED,
+    SOURCE_CREATED_DLQ,
+    SOURCE_STATUS,
+)
 from nexusmind.events.client import kafka_options
 from nexusmind.events.setup import ensure_topics
 
@@ -36,7 +42,13 @@ class FakeAdmin:
         self.topics.update({name: new.total_count for name, new in topic_partitions.items()})
 
 
-EXPECTED = {SOURCE_CREATED: 3, SOURCE_STATUS: 3, SOURCE_CREATED_DLQ: 1}
+EXPECTED = {
+    SOURCE_CREATED: 3,
+    SOURCE_STATUS: 3,
+    SOURCE_CREATED_DLQ: 1,
+    CONVERSATION_SUMMARIZE: 3,
+    CONVERSATION_SUMMARIZE_DLQ: 1,
+}
 
 
 async def test_creates_missing_topics() -> None:

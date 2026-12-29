@@ -93,7 +93,9 @@ class Settings(BaseSettings):
     cloudinary_folder: str = "nexusmind/pdfs"
     firecrawl_api_key: SecretStr = SecretStr("")
     tavily_api_key: SecretStr = SecretStr("")
+    # Memory is off without a key.
     mem0_api_key: SecretStr = SecretStr("")
+    mem0_timeout_seconds: float = 10.0
 
     # --- Observability ---
     langfuse_public_key: str = ""
