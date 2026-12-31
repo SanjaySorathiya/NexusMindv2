@@ -57,7 +57,9 @@ def build_router(
     keys = _api_keys(settings)
     overrides = overrides or {}
     model_list: list[dict[str, Any]] = []
-    for model in _model_chain(settings):
+    chain = _model_chain(settings)
+    extra_models = [m for m in settings.llm_chat_models if m not in chain]
+    for model in [*chain, *extra_models]:
         extra = dict(overrides.get(model, {}))
         api_key = keys.get(_provider(model))
         if api_key is None and not extra:
@@ -69,20 +71,29 @@ def build_router(
         params.update(extra)
         model_list.append({"model_name": model, "litellm_params": params})
 
-    if not model_list:
+    usable = [entry["model_name"] for entry in model_list]
+    main = [model for model in chain if model in usable]
+    if not main:
         raise RuntimeError("No usable LLM model: check LLM_PRIMARY_MODEL and the API keys")
 
-    first, *rest = (entry["model_name"] for entry in model_list)
+    first, *rest = main
+    starts = [first, *(model for model in extra_models if model in usable)]
     router: Router = Router(
         model_list=model_list,
         # Retry the same model first, then move to the next model in order.
         num_retries=settings.llm_max_retries,
         timeout=settings.llm_timeout_seconds,
-        fallbacks=[{first: rest}] if rest else [],
+        fallbacks=[{model: rest} for model in starts] if rest else [],
     )
     return router
 
 
 def create_chat_model(router: Router, **kwargs: Any) -> ChatLiteLLMRouter:
-    """The one way to get a chat model. Starts at the first model in the chain."""
+    """The one way to get a chat model. Starts at `model`, or at the first model in the chain."""
     return ChatLiteLLMRouter(router=router, **kwargs)
+
+
+def pick_model(router: Router, wanted: str | None) -> str:
+    """The wanted model, or the default one when it is unknown or has no API key."""
+    names = [str(entry["model_name"]) for entry in router.registry().all()]
+    return wanted if wanted in names else names[0]

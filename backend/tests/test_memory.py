@@ -266,7 +266,8 @@ async def test_chat_gets_this_workspace_and_manual_notes_only(mem0: FakeMem0) ->
     mem0.put("u", "no metadata")
     mem0.put("u", "my note", source="manual")
     mem0.put("bob", "bob's note", source="manual")
-    assert await _store(mem0).for_chat("u", "w1", "question") == ["learned here", "my note"]
+    found = await _store(mem0).for_chat("u", "w1", "question")
+    assert [m.memory for m in found] == ["learned here", "my note"]
 
 
 async def test_chat_gets_at_most_eight_and_a_long_question_is_cut(mem0: FakeMem0) -> None:

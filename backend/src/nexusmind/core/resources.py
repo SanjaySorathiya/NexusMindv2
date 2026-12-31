@@ -20,6 +20,8 @@ from nexusmind.memory import MemoryStore
 from nexusmind.vectorstore import VectorStore
 
 if TYPE_CHECKING:
+    from nexusmind.chat import Chat
+    from nexusmind.ingestion.checkpoints import PostgresCheckpoints
     from nexusmind.safety import Guard, Moderator
 
 
@@ -38,8 +40,14 @@ class AppResources:
     memory: MemoryStore | None = None  # also None without MEM0_API_KEY
     guard: "Guard | None" = None  # api only
     moderator: "Moderator | None" = None  # api only
+    checkpoints: "PostgresCheckpoints | None" = None
+    chat: "Chat | None" = None  # api only
 
     async def close(self) -> None:
+        if self.chat is not None:
+            await self.chat.close()  # first: it still saves answers with the clients below
+        if self.checkpoints is not None:
+            await self.checkpoints.close()
         if self.kafka_producer is not None:
             await self.kafka_producer.stop()
         if self.redis is not None:
@@ -59,7 +67,11 @@ async def open_resources(settings: Settings) -> AppResources:
     llm_router = build_router(settings)  # fails before any client is opened
     redis = Redis.from_url(settings.redis_url, decode_responses=True)
     engine = create_engine(settings.database_url)
-    http = httpx.AsyncClient(timeout=httpx.Timeout(settings.llm_timeout_seconds))
+    http = httpx.AsyncClient(
+        timeout=httpx.Timeout(settings.llm_timeout_seconds),
+        # The default is 5 s, so almost every chat message had to connect again.
+        limits=httpx.Limits(max_keepalive_connections=20, keepalive_expiry=60),
+    )
     mem0_key = settings.mem0_api_key.get_secret_value()
     resources = AppResources(
         db_engine=engine,
@@ -95,10 +107,12 @@ async def open_resources(settings: Settings) -> AppResources:
 
 
 async def open_api_resources(settings: Settings) -> AppResources:
-    """The shared clients plus the chat safety checks, which the worker does not need."""
+    """The shared clients plus the chat and its safety checks, which the worker does not need."""
     resources = await open_resources(settings)
     try:
         # Imported here: NeMo Guardrails takes about 3 s to load.
+        from nexusmind.chat import create_chat
+        from nexusmind.ingestion.checkpoints import PostgresCheckpoints
         from nexusmind.safety.guard import GatewayModel, Guard
         from nexusmind.safety.moderation import Moderator
 
@@ -109,6 +123,10 @@ async def open_api_resources(settings: Settings) -> AppResources:
             api_key=settings.openai_api_key.get_secret_value(),
             timeout=settings.moderation_timeout_seconds,
         )
+        resources.checkpoints = await PostgresCheckpoints.open(settings)
+        assert resources.vectors is not None  # noqa: S101
+        await resources.vectors.connect()
+        resources.chat = create_chat(settings, resources)
     except Exception:
         await resources.close()
         raise

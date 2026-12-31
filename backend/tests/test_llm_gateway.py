@@ -6,7 +6,7 @@ from langchain_core.messages import HumanMessage
 from pydantic import SecretStr
 
 from nexusmind.core.config import TestSettings
-from nexusmind.llm import build_router, create_chat_model
+from nexusmind.llm import build_router, create_chat_model, pick_model
 
 PRIMARY = "gpt-4o-mini"
 BACKUP = "anthropic/claude-haiku-5-5"
@@ -19,6 +19,7 @@ def make_settings(**kwargs: object) -> TestSettings:
         "llm_primary_model": PRIMARY,
         "llm_fallback_models": [BACKUP],
         "llm_max_retries": 0,
+        "llm_chat_models": [],
         "openai_api_key": SecretStr("sk-openai-fake"),
         "anthropic_api_key": SecretStr("sk-anthropic-fake"),
     }
@@ -47,6 +48,24 @@ def test_model_without_key_is_skipped() -> None:
     router = build_router(make_settings(anthropic_api_key=SecretStr("")))
     assert [m["model_name"] for m in router.registry().all()] == [PRIMARY]
     assert not router.settings().fallbacks
+
+
+async def test_a_picked_model_is_used_and_has_the_same_fallback() -> None:
+    settings = make_settings(llm_chat_models=[PRIMARY, "gpt-4o"])
+    answers = {PRIMARY: {"mock_response": "mini"}, BACKUP: {"mock_response": "backup"}}
+    router = build_router(settings, {**answers, "gpt-4o": {"mock_response": "big"}})
+    assert router.settings().fallbacks == [{PRIMARY: [BACKUP]}, {"gpt-4o": [BACKUP]}]
+    assert (await create_chat_model(router).ainvoke("hi")).content == "mini"
+    assert (await create_chat_model(router, model="gpt-4o").ainvoke("hi")).content == "big"
+    router = build_router(settings, {**answers, "gpt-4o": {"mock_response": FAIL}})
+    assert (await create_chat_model(router, model="gpt-4o").ainvoke("hi")).content == "backup"
+
+
+def test_an_unknown_model_becomes_the_default() -> None:
+    router = build_router(make_settings(llm_chat_models=["gpt-4o"]))
+    assert pick_model(router, "gpt-4o") == "gpt-4o"
+    assert pick_model(router, "gone") == PRIMARY
+    assert pick_model(router, None) == PRIMARY
 
 
 def test_no_usable_model_raises() -> None:

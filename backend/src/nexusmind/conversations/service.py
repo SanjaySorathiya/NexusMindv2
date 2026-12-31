@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from nexusmind.conversations.schemas import Citation
 from nexusmind.core.errors import NotFoundError
-from nexusmind.db.models import Conversation, Message, MessageRole, utcnow
+from nexusmind.db.models import Conversation, Message, MessageRole, new_id, utcnow
 
 
 async def list_conversations(db: AsyncSession, workspace_id: str) -> list[Conversation]:
@@ -36,9 +36,15 @@ async def get_conversation(
 
 
 async def create_conversation(
-    db: AsyncSession, workspace_id: str, title: str | None = None
+    db: AsyncSession,
+    workspace_id: str,
+    title: str | None = None,
+    *,
+    conversation_id: str | None = None,
 ) -> Conversation:
-    conversation = Conversation(workspace_id=workspace_id, title=title)
+    conversation = Conversation(
+        id=conversation_id or new_id(), workspace_id=workspace_id, title=title
+    )
     db.add(conversation)
     await db.commit()
     await db.refresh(conversation)

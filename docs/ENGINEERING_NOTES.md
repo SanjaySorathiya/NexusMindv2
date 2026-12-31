@@ -2,7 +2,7 @@
 
 Reference details for the FastAPI rebuild. The task checklist lives in `TODO.md`. Old app behaviour lives in `OLD_VERSION_NOTES.md`.
 
-Last updated: 2026-12-29 (Phase 4, 5.1 and 5.2 done, manual checks passed. 5.3 built, manual check runs with 5.5. 5.4 done, manual check passed). Resume at 5.5 in `TODO.md`.
+Last updated: 2026-12-29 (Phase 4, 5.1 and 5.2 done, manual checks passed. 5.3 done, manual check passed. 5.4 done, manual check passed. 5.5 done, manual check passed). Resume at 5.6 in `TODO.md`.
 
 ---
 
@@ -311,7 +311,9 @@ Decisions (2026-12-27):
 
 | Item | Decision |
 | --- | --- |
-| Web search approval (5.6) | The assistant asks in the chat, the user replies yes or no. The graph pauses with `interrupt()` and the next message resumes it. No client change. |
+| Web search approval (5.6) | The assistant asks in the chat, the user replies yes or no. The graph pauses with `interrupt()` and the next message resumes it. No client change. To confirm again before 5.6, see the open question in `TODO.md`. |
+| Delete a source (2026-12-29, build in 5.6) | A pop-up in the Sources panel asks before a source is deleted and shows its name. Cancel does nothing. |
+| Memory wording (2026-12-29, build in 5.6) | One line in the system prompt, so the chat does not say that it cannot save notes. |
 | Output check (5.4) | The answer is checked in small blocks. A block is shown only after it passes. |
 | Quota (5.4) | Only the tokens of the answer call are charged, as in the old app. Guardrail and grading calls are logged for cost tracking. |
 | Follow-up questions (5.5) | A small model call rewrites a follow-up into a full question before the search, using the chat history. Not charged to the user quota. If it fails, the original message is used. |
@@ -337,7 +339,7 @@ Decisions (2026-12-27):
 - Citation rules were made stricter on 2026-12-28: a marker on every sentence or list item, and a rule for missing information. The model still groups markers at the end of some lists, and gave none for a "what is missing" question. Measure it in the Phase 7 evals.
 - Tests: 481 passing. Live check: question, PDF page 3, exact error code, overview question, unrelated question, no reranker.
 
-5.3 Memory and summaries (built 2026-12-29, manual check pending, runs with 5.5):
+5.3 Memory and summaries (done, manual check passed 2026-12-29):
 
 - Files: `memory/` (`client.py`, `schemas.py`, `routes.py`), `conversations/summary.py`, `worker/summary_jobs.py`. No new dependency.
 - Why no Mem0 SDK: by default it sends usage data with the account email to PostHog, it makes a blocking call at startup, and it installs unused packages (`qdrant-client`, `posthog`).
@@ -366,13 +368,29 @@ Decisions (2026-12-27):
 - Quota: `UserWithQuota` gives 402. `record_usage` adds in the database, so parallel answers all count. Parallel requests can still pass the check together and go a little over the limit, as in the old app.
 - Tests: 645 passing. NeMo runs for real in the tests, with a fake model behind it. `scripts/try_guard.py` runs the same set against the real model.
 
+5.5 Chat graph (done, manual check passed 2026-12-29):
+
+- Files: `chat/`. Graph: `load`, then `reuse` (cached answer), or `memories` next to `rewrite`, `search` and `overview`, then `generate`.
+- Order: quota (402), then the message check (400, 503). The graph starts during the check to save time, but it only reads. Nothing is written by the model, shown or saved before the check passes.
+- The check and the saving are outside the graph: an HTTP error is only possible before the stream starts, and a stopped or blocked answer must be saved too.
+- Grading (decision 2026-12-29): the reranker score and the passage check, no extra model call.
+- The history comes from our database, not from the browser (the old app trusted the browser).
+- Stop: the shown part is saved and charged with an estimate. Blocked: the safe part stays, plus a notice. Failed: nothing is saved or charged, and Retry uses the saved question again.
+- Cache: only the first message of a chat, 1 hour, 0 tokens for the user. The key has the sources, the model, our prompt rules and the user's own notes. Learned memories are not in the key: Mem0 learns from every answer, so a repeat question would never hit.
+- Checkpoints: thread `chat:<conversation id>`, written only at the end or at a pause, deleted after the turn. 5.6 needs them.
+- Model choice: `LLM_CHAT_MODELS` are in the gateway with the same fallbacks.
+- Speed, 4 live questions before and after: first text 15.0, 12.3, 8.8, 10.6 s, then 7.1, 4.8, 3.8, 6.8 s. The second run had its passage checks in the cache, new passages add about 1 s. Causes: steps in a row, the first Pinecone call (3 s, now at startup), and HTTP connections closed after 5 s idle (now 60 s). The log line `First text after` shows it for every answer.
+- On Windows the API uses the selector event loop, because psycopg needs it.
+- Tests: 684 passing. The order of the stream events is compared with the recorded old stream, and a live run used the real `ai` client package.
+
 ## 6. Open Risks and Known Gaps
 
 | Item | Status | Action |
 | --- | --- | --- |
 | Pinecone free plan: 100 namespaces per index | One namespace per workspace, so about 100 workspaces with sources | Upgrade the plan before real use |
 | Jina free key: 100,000 tokens per minute, 10 million in total, non-commercial use only | A question with 20 long passages uses about 11,000 tokens, so about 9 questions per minute. Above that, the search order is used. | Paid key before real use |
-| Follow-up questions ("tell me more about it") | The search sees only the last message, as in the old app, so it finds little | Planned in 5.5: rewrite the question with the chat history |
+| First text takes about 4 to 8 s | Search, passage check and answer check run before it | Optional: check passages once at ingestion, so new passages need no check in the chat |
+| ESLint does not start in `client/` | `package.json` asks for `eslint` 8, but `eslint.config.mjs` imports `eslint/config`, which version 8 does not have | Move to `eslint` 9, then lint |
 | NeMo `LLMRails` is deprecated, removed in 0.27 or later | Its successor takes no custom model, so our gateway and its fallback would be lost. Pinned to 0.25.0. | Check each NeMo release. If needed, call the same prompts through our gateway, only `safety/guard.py` changes. |
 | No guard blocks every attack | The check is a small model with a prompt | Add each new attack to `tests/fixtures/safety/cases.json` and run `scripts/try_guard.py` |
 | Sparse search is English only | Known. Other languages rely on dense search. | Check in the Phase 7 retrieval evals |

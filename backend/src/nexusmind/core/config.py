@@ -13,6 +13,8 @@ from urllib.parse import urlparse
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from nexusmind.core.chat_models import CHAT_MODELS
+
 AppEnv = Literal["local", "test", "production"]
 
 _INSECURE_SECRET = "change-me-in-production"  # noqa: S105
@@ -50,6 +52,8 @@ class Settings(BaseSettings):
     # --- LLM gateway (LiteLLM Router, in-process) ---
     llm_primary_model: str = "gpt-4o-mini"
     llm_fallback_models: list[str] = Field(default_factory=lambda: ["anthropic/claude-haiku-5-5"])
+    # Models a workspace can pick. They use the same fallbacks.
+    llm_chat_models: list[str] = Field(default_factory=lambda: list[str](CHAT_MODELS))
     llm_timeout_seconds: float = 60.0
     llm_max_retries: int = 2
     openai_api_key: SecretStr = SecretStr("")

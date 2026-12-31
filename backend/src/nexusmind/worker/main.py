@@ -9,7 +9,6 @@ import contextlib
 import logging
 import signal
 from collections.abc import Callable, Coroutine
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -43,32 +42,21 @@ def remove_heartbeat(path: str) -> None:
     Path(path).unlink(missing_ok=True)
 
 
-@dataclass
-class WorkerResources(AppResources):
-    """The shared clients plus the checkpoint store, which only the worker needs."""
-
-    checkpoints: PostgresCheckpoints | None = None
-
-    async def close(self) -> None:
-        if self.checkpoints is not None:
-            await self.checkpoints.close()
-        await super().close()
-
-
-async def open_worker_resources(settings: Settings) -> WorkerResources:
-    shared = await open_resources(settings)
+async def open_worker_resources(settings: Settings) -> AppResources:
+    """The shared clients plus the checkpoint store."""
+    resources = await open_resources(settings)
     try:
-        checkpoints = await PostgresCheckpoints.open(settings)
+        resources.checkpoints = await PostgresCheckpoints.open(settings)
     except Exception:
-        await shared.close()
+        await resources.close()
         raise
-    return WorkerResources(**vars(shared), checkpoints=checkpoints)
+    return resources
 
 
 def create_jobs(settings: Settings, resources: AppResources) -> list[Job]:
     """The consumers and the reaper. Raises if a client or a setting is missing."""
     sessions, vectors = resources.db_session_factory, resources.vectors
-    checkpoints = resources.checkpoints if isinstance(resources, WorkerResources) else None
+    checkpoints = resources.checkpoints
     router = resources.llm_router
     if sessions is None or vectors is None or checkpoints is None or router is None:
         raise RuntimeError("The worker needs the database, Pinecone, the LLM and the checkpoints")
