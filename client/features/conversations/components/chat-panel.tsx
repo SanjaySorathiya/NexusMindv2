@@ -50,6 +50,14 @@ const API_URL =
   process.env.NEXT_PUBLIC_API_URL ??
   (process.env.NODE_ENV === "production" ? "" : "http://localhost:8080")
 
+async function readErrorMessage(response: Response): Promise<string> {
+  const body: unknown = await response.json().catch(() => null)
+  const message = (body as { error?: unknown } | null)?.error
+  return typeof message === "string" && message
+    ? message
+    : "The assistant couldn't finish its reply."
+}
+
 export function ChatPanel({
   workspace,
   className,
@@ -85,6 +93,8 @@ export function ChatPanel({
           const response = await fetch(input, init)
           const conversationId = response.headers.get("X-Conversation-Id")
           if (conversationId) setActiveConversationId(conversationId)
+          // useChat shows the raw body of a failed request, so pass only the message.
+          if (!response.ok) throw new Error(await readErrorMessage(response))
           return response
         },
       }),

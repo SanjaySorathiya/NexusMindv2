@@ -107,8 +107,8 @@ class MemoryStore:
         )
         return self._records("search", body, user_id)
 
-    async def for_chat(self, user_id: str, workspace_id: str, question: str) -> list[str]:
-        """Memory texts for the system prompt. Best effort: on a failure the chat goes on without.
+    async def for_chat(self, user_id: str, workspace_id: str, question: str) -> list[Memory]:
+        """Memories for the system prompt. Best effort: on a failure the chat goes on without.
 
         Learned memories can hold facts from a workspace's sources, so only those of this
         workspace count. The user's own notes count everywhere.
@@ -123,7 +123,7 @@ class MemoryStore:
         except TimeoutError:
             logger.warning("Mem0 search took too long, the chat continues without memory")
             return []
-        allowed = [m.memory for m in found if _allowed_in(m, workspace_id)]
+        allowed = [m for m in found if _allowed_in(m, workspace_id)]
         return allowed[:SEARCH_LIMIT]
 
     async def learn(

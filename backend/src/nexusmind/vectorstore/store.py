@@ -5,6 +5,7 @@ Pinecone applies writes a moment later: a new or deleted chunk is not visible at
 """
 
 import asyncio
+import contextlib
 import logging
 import threading
 from collections.abc import Callable
@@ -92,6 +93,11 @@ class VectorStore:
         except Exception as exc:
             logger.warning("Pinecone %s failed: %s", action, _describe(exc))
             raise VectorStoreError(message) from exc
+
+    async def connect(self) -> None:
+        """Open the connection early: the first call takes about 3 s. A failure is only logged."""
+        with contextlib.suppress(VectorStoreError):
+            await self._run("connect", lambda index: index.describe_index_stats())
 
     async def replace_source(
         self, workspace_id: str, source_id: str, chunks: list[Chunk], vectors: list[list[float]]

@@ -1,7 +1,7 @@
 """Workspace request and response models. Rules match the old zod schema."""
 
 from datetime import datetime
-from typing import Annotated, Literal, Self
+from typing import Annotated, Self
 
 from pydantic import (
     BaseModel,
@@ -12,13 +12,11 @@ from pydantic import (
 )
 from pydantic.alias_generators import to_camel
 
+from nexusmind.core.chat_models import CHAT_MODELS, ChatModel
 from nexusmind.core.schemas import InputModel as _Input
 from nexusmind.core.schemas import to_js_iso
 
 __all__ = ["CHAT_MODELS", "WorkspaceCreate", "WorkspaceOut", "WorkspaceUpdate", "to_js_iso"]
-
-CHAT_MODELS = ("gpt-4o-mini", "gpt-4o")
-ChatModel = Literal["gpt-4o-mini", "gpt-4o"]
 
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 Description = Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]

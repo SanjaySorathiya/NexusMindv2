@@ -13,6 +13,7 @@ from nexusmind.api.routers import health
 from nexusmind.api.routers.user import router as user_router
 from nexusmind.auth.google import build_google_client
 from nexusmind.auth.routes import router as auth_router
+from nexusmind.chat.routes import router as chat_router
 from nexusmind.conversations.routes import router as conversations_router
 from nexusmind.core.config import Settings, get_settings
 from nexusmind.core.request_id import REQUEST_ID_HEADER, RequestIDMiddleware
@@ -71,5 +72,6 @@ def create_app(
     app.include_router(workspaces_router)
     app.include_router(sources_router)
     app.include_router(conversations_router)
+    app.include_router(chat_router)
     app.include_router(memory_router)
     return app
