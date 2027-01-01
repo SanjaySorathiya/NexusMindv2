@@ -30,6 +30,7 @@ async def send_message(
         conversation_id=body.conversation_id,
         model=body.model,
         regenerate=body.trigger == REGENERATE,
+        web_search=body.web_search,
     )
     return StreamingResponse(
         turn.events(),

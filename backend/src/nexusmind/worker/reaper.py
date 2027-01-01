@@ -14,13 +14,19 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from nexusmind.db.models import (
     ArtifactStatus,
     AuthSession,
+    Conversation,
     LearningArtifact,
     Source,
     SourceStatus,
     utcnow,
 )
 from nexusmind.events import EventProducer, publish_status
-from nexusmind.ingestion.checkpoints import THREAD_PREFIX, Checkpoints, thread_id
+from nexusmind.ingestion.checkpoints import (
+    CHAT_THREAD_PREFIX,
+    THREAD_PREFIX,
+    Checkpoints,
+    thread_id,
+)
 
 logger = logging.getLogger("nexusmind.worker.reaper")
 
@@ -87,9 +93,14 @@ class Reaper:
             await self._delete_checkpoints(self._checkpoints, now)
 
     async def _delete_checkpoints(self, checkpoints: Checkpoints, now: datetime) -> None:
-        """Keep the progress of running sources, and of FAILED ones until the time limit."""
-        threads = {t for t in await checkpoints.thread_ids() if t.startswith(THREAD_PREFIX)}
-        if not threads:
+        """Keep the progress of running sources, and of FAILED ones until the time limit.
+
+        A chat that waits for a yes or no has the same time limit.
+        """
+        found = await checkpoints.thread_ids()
+        threads = {t for t in found if t.startswith(THREAD_PREFIX)}
+        chats = {t for t in found if t.startswith(CHAT_THREAD_PREFIX)}
+        if not threads and not chats:
             return
         failed_after = now - timedelta(seconds=self._checkpoint_ttl)
         useful = or_(
@@ -100,9 +111,17 @@ class Reaper:
             ids = [t.removeprefix(THREAD_PREFIX) for t in threads]
             rows = await db.execute(select(Source.id).where(Source.id.in_(ids), useful))
             keep = {thread_id(source_id) for source_id in rows.scalars()}
-        for thread in threads - keep:
+            chat_ids = [t.removeprefix(CHAT_THREAD_PREFIX) for t in chats]
+            active = await db.execute(
+                select(Conversation.id).where(
+                    Conversation.id.in_(chat_ids), Conversation.updated_at >= failed_after
+                )
+            )
+            keep |= {f"{CHAT_THREAD_PREFIX}{chat_id}" for chat_id in active.scalars()}
+        old = (threads | chats) - keep
+        for thread in old:
             await checkpoints.delete(thread)
-        logger.info("Reaper: %d old checkpoints deleted", len(threads - keep))
+        logger.info("Reaper: %d old checkpoints deleted", len(old))
 
     async def _fail_stale(
         self, model: type[Source] | type[LearningArtifact], cutoff: datetime, message: str

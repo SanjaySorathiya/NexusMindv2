@@ -2,7 +2,7 @@
 
 Reference details for the FastAPI rebuild. The task checklist lives in `TODO.md`. Old app behaviour lives in `OLD_VERSION_NOTES.md`.
 
-Last updated: 2026-12-29 (Phase 4, 5.1 and 5.2 done, manual checks passed. 5.3 done, manual check passed. 5.4 done, manual check passed. 5.5 done, manual check passed). Resume at 5.6 in `TODO.md`.
+Last updated: 2026-12-31 (Phases 0 to 5 done, manual checks passed). Resume at Phase 6 in `TODO.md`.
 
 ---
 
@@ -305,15 +305,15 @@ Decisions (2026-12-20):
 - On Windows, psycopg needs the selector event loop. `core/aio.py` (`run_main`) sets it.
 - Tests: 423 passing.
 
-### 5.12 Phase 5 Chat and RAG (in progress)
+### 5.12 Phase 5 Chat and RAG (done)
 
 Decisions (2026-12-27):
 
 | Item | Decision |
 | --- | --- |
-| Web search approval (5.6) | The assistant asks in the chat, the user replies yes or no. The graph pauses with `interrupt()` and the next message resumes it. No client change. To confirm again before 5.6, see the open question in `TODO.md`. |
-| Delete a source (2026-12-29, build in 5.6) | A pop-up in the Sources panel asks before a source is deleted and shows its name. Cancel does nothing. |
-| Memory wording (2026-12-29, build in 5.6) | One line in the system prompt, so the chat does not say that it cannot save notes. |
+| Web search approval (5.6) | The assistant asks in the chat, the user replies yes or no. The graph pauses with `interrupt()` and the next message resumes it. No client change. Confirmed on 2026-12-31 (option A): the Web search button alone is not the permission. Design below, under 5.6. |
+| Delete a source (2026-12-29, built in 5.6) | A pop-up in the Sources panel asks before a source is deleted and shows its name. Cancel does nothing. |
+| Memory wording (2026-12-29, built in 5.6) | One line in the system prompt, so the chat does not say that it cannot save notes. |
 | Output check (5.4) | The answer is checked in small blocks. A block is shown only after it passes. |
 | Quota (5.4) | Only the tokens of the answer call are charged, as in the old app. Guardrail and grading calls are logged for cost tracking. |
 | Follow-up questions (5.5) | A small model call rewrites a follow-up into a full question before the search, using the chat history. Not charged to the user quota. If it fails, the original message is used. |
@@ -377,11 +377,88 @@ Decisions (2026-12-27):
 - The history comes from our database, not from the browser (the old app trusted the browser).
 - Stop: the shown part is saved and charged with an estimate. Blocked: the safe part stays, plus a notice. Failed: nothing is saved or charged, and Retry uses the saved question again.
 - Cache: only the first message of a chat, 1 hour, 0 tokens for the user. The key has the sources, the model, our prompt rules and the user's own notes. Learned memories are not in the key: Mem0 learns from every answer, so a repeat question would never hit.
-- Checkpoints: thread `chat:<conversation id>`, written only at the end or at a pause, deleted after the turn. 5.6 needs them.
+- Checkpoints: thread `chat:<conversation id>`, written only at the end or at a pause, deleted after the turn. 5.6 uses them for the pause.
 - Model choice: `LLM_CHAT_MODELS` are in the gateway with the same fallbacks.
 - Speed, 4 live questions before and after: first text 15.0, 12.3, 8.8, 10.6 s, then 7.1, 4.8, 3.8, 6.8 s. The second run had its passage checks in the cache, new passages add about 1 s. Causes: steps in a row, the first Pinecone call (3 s, now at startup), and HTTP connections closed after 5 s idle (now 60 s). The log line `First text after` shows it for every answer.
 - On Windows the API uses the selector event loop, because psycopg needs it.
 - Tests: 684 passing. The order of the stream events is compared with the recorded old stream, and a live run used the real `ai` client package.
+
+5.6 Web search and approval (done, manual check passed 2026-12-31):
+
+Option A and the design below were approved by the user on 2026-12-31.
+
+Files: `rag/web_search.py` (Tavily), `chat/approval.py` (search text, yes or no), `chat/graph.py`, `chat/turn.py` (`find_pending`), `chat/service.py`, `rag/prompt.py`, `worker/reaper.py`, `conversations/routes.py`, and `client/features/sources/components/sources-panel.tsx`. Plan: `docs/superpowers/plans/2026-12-31-web-search-approval.md`. No new dependency.
+
+Why ask when the button is already on: the search text is written from the chat and can contain private details. The user sees the exact text before it goes to Tavily.
+
+```
+You:  What is the latest version of LangGraph?
+Chat: I can search the web for "LangGraph latest version". Reply yes or no.
+You:  yes
+Chat: The latest version is ... [W1]
+```
+
+| Case | Behaviour |
+| --- | --- |
+| Button off | As today. No web search and no question about it. |
+| Button on, the sources answer the question | Normal answer, no question about the web |
+| Button on, the sources do not answer it, or the user asks for a web search | The chat shows the search text and asks for yes or no |
+| Reply is yes | One search, then the answer to the first question, with `[W1]` markers |
+| Reply is no | The answer to the first question, without the web |
+| Any other reply | A new question. The waiting search is dropped. |
+| Page reload | The question is a saved message, and the paused graph is in Postgres. A later yes still works, for 24 hours. |
+| Tavily fails, or no result is left | The answer comes without the web and says so |
+| No `TAVILY_API_KEY` | The chat never offers a search. If the button is on and the sources are not enough, the answer says that web search is not available. |
+
+Graph:
+
+- New steps after `search` and `overview`: `decide_web`, `ask_web`, `search_web`, then `generate`.
+- `decide_web`: a small model call reads the question and the passages, and returns a search text or nothing. If it fails, there is no web search.
+- `ask_web`: only calls `interrupt()`. LangGraph runs a paused step again from its start, so this step must do nothing else.
+- `search_web`: runs only after yes, and only after the reply passed the message check.
+- Yes and no are read with a fixed word list (such as yes, ok, sure, no), and the whole message must match. No model call. English only, so "yes" in another language counts as a new question.
+
+Pause and resume:
+
+- The pause uses the thread `chat:<conversation id>`. It is deleted after every turn, except while a question waits.
+- A new question deletes the old thread first, because new input does not clear a LangGraph thread.
+- If the answer after yes fails, the thread stays, so Retry works without a second search. A stopped or finished answer deletes it.
+- A source that was deleted during the pause is removed from the saved passages before the answer.
+- Paused state holds user text. It is deleted with its conversation, and the reaper deletes any chat thread that is older than 24 hours or has no conversation.
+
+Tavily:
+
+- `POST https://api.tavily.com/search` with httpx: `basic` depth (1 credit), 5 results, 10 s limit, no retry. Only the search text is sent, no user or workspace data.
+- Not a LangChain tool, as first planned. The graph runs the search after the approval, the model never calls it. So a tool wrapper and the `langchain-tavily` package bring nothing. Jina and Mem0 are called the same way.
+- Each result goes through `keep_safe` (title, link and text) before it gets its number. Only results with an `https` link are kept (user decision 2026-12-31), because the client shows them as links the user can open. Other results are left out.
+
+Answer, cost and storage:
+
+- Prompt: the web rules change from "you have a tool" to "these are web results". The rule "use ONLY the retrieved context" must also allow the `[W1]` blocks.
+- Web citations have the type `WEB`, a title, a link and an excerpt. Workspace citations come first in the list.
+- Quota: only the answer call is charged, as before. The question about the web costs 0 tokens. The `decide_web` tokens are logged.
+- Answer cache: not read and not written when the button is on, because web answers get old.
+- Mem0 learns from the first question and its answer, not from "yes" or from the question about the web.
+
+Other parts of 5.6:
+
+- Delete pop-up: "Are you sure you want to delete <source name>?" with Cancel and Delete. The pop-up for selected sources also lists their names.
+- Memory wording: one line in the system prompt, so the chat does not say that it cannot save notes.
+
+Known limits:
+
+- When an answer uses both kinds of sources, the client button shows only the web count ("Web search - 3"). The list behind it shows all of them. No change planned.
+
+Tests: yes, no, another reply, reload, Tavily failure, no key, an unsafe result, a bad link, a source deleted during the pause, Retry after a failure, and the cleanup of old threads.
+
+Checked live on 2026-12-31:
+
+- Pause and resume with the real Postgres checkpoints.
+- The decision about the web: 12 questions, two runs, 24 of 24 as expected.
+- The memory line: 24 tries, the model never said that it cannot save notes. The first version failed, because the rules about the context came after it. So it is now the last part of the prompt.
+- A real Tavily search: checked by the user in the client (manual check 5.6).
+
+Tests: 754 passing.
 
 ## 6. Open Risks and Known Gaps
 

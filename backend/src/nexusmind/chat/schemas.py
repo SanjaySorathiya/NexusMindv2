@@ -20,7 +20,7 @@ class SendMessage(InputModel):
     ) = None
     messages: Annotated[list[dict[str, Any]], Field(min_length=1)]
     model: ChatModel | None = None
-    web_search: bool = False  # used from 5.6
+    web_search: bool = False
     trigger: str = "submit-message"
 
 
