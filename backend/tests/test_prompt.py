@@ -1,7 +1,8 @@
 """The chat system prompt. Rules come from the old server (OLD_VERSION_NOTES.md, section 10)."""
 
-from nexusmind.rag.prompt import build_system_prompt
+from nexusmind.rag.prompt import WEB_FAILED, WEB_UNAVAILABLE, build_system_prompt
 from nexusmind.rag.retrieve import RetrievedChunk, SourceItem
+from nexusmind.rag.web_search import WebResult
 
 CITE_RULE = "Never invent block numbers"
 
@@ -84,6 +85,26 @@ def test_the_summary_is_added_when_there_is_one() -> None:
     assert "Earlier conversation summary" not in build_system_prompt(summary="  ")
 
 
-def test_web_rules_appear_only_when_web_search_is_on() -> None:
-    assert "[W1]" in build_system_prompt(web_search=True)
-    assert "[W1]" not in build_system_prompt()
+def test_web_results_are_numbered_and_come_with_their_rules() -> None:
+    results = [WebResult("One", "https://a.example", "first"), WebResult("Two", "https://b", "2nd")]
+    for prompt in (
+        build_system_prompt(web_results=results),
+        build_system_prompt(chunks=[_chunk("a")], web_results=results),
+        build_system_prompt(overview=OVERVIEW, web_results=results),
+    ):
+        assert "[W1] One (https://a.example)\nfirst" in prompt
+        assert "[W2] Two (https://b)\n2nd" in prompt
+        assert "also covers these web results" in prompt
+    assert "[W1]" not in build_system_prompt(chunks=[_chunk("a")])
+
+
+def test_a_missing_web_search_is_explained() -> None:
+    assert build_system_prompt(web_note=WEB_FAILED).endswith(WEB_FAILED)
+    assert WEB_UNAVAILABLE in build_system_prompt(chunks=[_chunk("a")], web_note=WEB_UNAVAILABLE)
+    assert "web search" not in build_system_prompt(chunks=[_chunk("a")])
+
+
+def test_it_never_denies_that_it_learns_facts() -> None:
+    prompt = build_system_prompt(chunks=[_chunk("a")], can_remember=True)
+    assert "Never say that you cannot save" in prompt
+    assert "cannot save" not in build_system_prompt()  # without Mem0 it really cannot

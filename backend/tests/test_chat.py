@@ -21,7 +21,7 @@ import pytest
 from langchain_core.messages import AIMessageChunk
 from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import SecretStr
-from sqlalchemy import event, select, update
+from sqlalchemy import delete, event, select, update
 from sqlalchemy import text as text_sql
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
@@ -48,7 +48,9 @@ from nexusmind.db.models import (
 )
 from nexusmind.llm import build_router
 from nexusmind.memory import Memory
+from nexusmind.rag.prompt import WEB_FAILED, WEB_UNAVAILABLE
 from nexusmind.rag.retrieve import RetrievedChunk
+from nexusmind.rag.web_search import WebResult, WebSearchError
 from nexusmind.safety import GuardError
 
 CONTRACT = Path(__file__).parent / "fixtures" / "contract" / "chat_stream_turn.txt"
@@ -75,6 +77,22 @@ class FakeGuard:
 
     async def answer_is_unsafe(self, text: str) -> bool:
         return "BAD" in text
+
+
+class FakeWeb:
+    def __init__(self) -> None:
+        self.queries: list[str] = []
+        self.results = [
+            WebResult("Release notes", "https://a.example", "Version 9 is out."),
+            WebResult("Blog", "https://b.example", "It is fast."),
+        ]
+        self.error: Exception | None = None
+
+    async def search(self, query: str) -> list[WebResult]:
+        self.queries.append(query)
+        if self.error:
+            raise self.error
+        return self.results
 
 
 class FakeModerator:
@@ -131,10 +149,12 @@ class FakeCheckpoints:
 
 @dataclass
 class FakeModel:
-    """Both models of the turn: `ainvoke` rewrites, `astream` answers."""
+    """All models of the turn: `ainvoke` rewrites or decides about the web, `astream` answers."""
 
     answer: str = ANSWER
     rewritten: str | Exception = "What does Route 53 cost?"
+    web_query: str = "Route 53 price"
+    decisions: int = 0
     usage: int | None = 321
     fail_at: int | None = None
     pause: asyncio.Event | None = None
@@ -143,6 +163,9 @@ class FakeModel:
     kwargs: list[dict[str, Any]] = field(default_factory=list)
 
     async def ainvoke(self, messages: Any) -> Any:
+        if "if a web search is needed" in messages[0][1]:
+            self.decisions += 1
+            return SimpleNamespace(content=self.web_query, usage_metadata=None)
         self.rewrites.append(messages)
         if isinstance(self.rewritten, Exception):
             raise self.rewritten
@@ -175,6 +198,7 @@ class World:
     memory: FakeMemory
     checkpoints: FakeCheckpoints
     workspace: Workspace
+    web: FakeWeb
 
     async def send(self, text: str = QUESTION, **body: Any) -> httpx.Response:
         message = {"id": "m", "role": "user", "parts": [{"type": "text", "text": text}]}
@@ -246,6 +270,7 @@ async def world(
         await db.flush()
         db.add(
             Source(
+                id="s1",  # the passages of FakeRetriever belong to it
                 workspace_id=workspace.id,
                 type=SourceType.PDF,
                 title="Intro",
@@ -266,7 +291,7 @@ async def world(
         openai_api_key=SecretStr("sk-openai-fake"), mem0_api_key=SecretStr("my-very-own-secret")
     )
     guard, retriever, memory = FakeGuard(), FakeRetriever(), FakeMemory()
-    checkpoints = FakeCheckpoints()
+    checkpoints, web = FakeCheckpoints(), FakeWeb()
     redis = fakeredis.FakeAsyncRedis(decode_responses=True)
     resources = AppResources(
         db_session_factory=session_factory,
@@ -277,7 +302,7 @@ async def world(
         memory=memory,  # type: ignore[arg-type]
         checkpoints=checkpoints,  # type: ignore[arg-type]
     )
-    resources.chat = create_chat(settings, resources, retriever)  # type: ignore[arg-type]
+    resources.chat = create_chat(settings, resources, retriever, web)  # type: ignore[arg-type]
     app = create_app(settings)
     app.state.resources = resources
 
@@ -298,6 +323,7 @@ async def world(
             memory,
             checkpoints,
             workspace,
+            web,
         )
     await resources.chat.close()
 
@@ -709,3 +735,239 @@ async def test_usage_is_estimated_when_the_model_does_not_report_it(world: World
 def test_title_is_shortened() -> None:
     assert conversation_title("a  b\nc") == "a b c"
     assert conversation_title("x" * 100) == "x" * 72 + "…"
+
+
+# --- web search: ask, then yes or no --------------------------------------------
+
+ASKED = 'I can search the web for "Route 53 price". Reply yes or no.'
+
+
+async def _ask(world: World, text: str = QUESTION) -> str:
+    response = await world.send(text, webSearch=True)
+    assert text_of(response) == ASKED
+    return response.headers["x-conversation-id"]
+
+
+async def _threads(world: World) -> set[str]:
+    return {
+        c.config["configurable"]["thread_id"] async for c in world.checkpoints.saver.alist(None)
+    }
+
+
+def _system(world: World) -> str:
+    return str(world.model.prompts[-1][0][1])
+
+
+async def test_the_chat_asks_before_it_searches_the_web(world: World) -> None:
+    response = await world.send(webSearch=True)
+    found = events(response.text)
+    assert [e["type"] for e in found] == [
+        "start",
+        "start-step",
+        "text-start",
+        "text-delta",
+        "text-end",
+        "finish-step",
+        "finish",
+    ]
+    assert found[0]["messageMetadata"] == {"citations": []}
+    assert await world.rows() == [("USER", QUESTION), ("ASSISTANT", ASKED)]
+    assert world.web.queries == []
+    assert world.model.prompts == []
+    assert world.memory.learned == []
+    assert await world.usage() == 0
+    assert await _threads(world) == {f"chat:{response.headers['x-conversation-id']}"}
+
+
+async def test_yes_searches_and_answers_the_first_question(world: World) -> None:
+    conversation_id = await _ask(world)
+    response = await world.send("Yes!", conversationId=conversation_id)
+    assert text_of(response) == ANSWER
+    assert world.web.queries == ["Route 53 price"]
+    assert world.model.prompts[-1][1:] == [("user", QUESTION)]
+    assert "[1] Intro (PDF)" in _system(world)
+    assert "[W1] Release notes (https://a.example)\nVersion 9 is out." in _system(world)
+    citations = events(response.text)[0]["messageMetadata"]["citations"]
+    assert [c["sourceType"] for c in citations] == ["PDF", "PDF", "WEB", "WEB"]
+    assert [r for r, _ in await world.rows()] == ["USER", "ASSISTANT"] * 2
+    assert await world.usage() == 321
+    assert [t["question"] for t in world.memory.learned] == [QUESTION]
+    assert len(world.retriever.questions) == 1
+    assert await _threads(world) == set()
+
+
+async def test_no_answers_without_the_web(world: World) -> None:
+    conversation_id = await _ask(world)
+    response = await world.send("no thanks", conversationId=conversation_id)
+    assert text_of(response) == ANSWER
+    assert world.web.queries == []
+    assert "[W1]" not in _system(world)
+    assert WEB_FAILED not in _system(world)
+    assert world.model.prompts[-1][1:] == [("user", QUESTION)]
+    assert await _threads(world) == set()
+
+
+async def test_another_reply_is_a_new_question(world: World) -> None:
+    conversation_id = await _ask(world)
+    await world.send("What is EC2?", conversationId=conversation_id)
+    assert world.model.prompts[-1][-1] == ("user", "What is EC2?")
+    assert await _threads(world) == set()
+    await world.send("yes", conversationId=conversation_id)  # nothing waits any more
+    assert world.web.queries == []
+    assert world.model.prompts[-1][-1] == ("user", "yes")
+
+
+async def test_a_new_question_can_ask_again(world: World) -> None:
+    conversation_id = await _ask(world)
+    world.model.web_query = "EC2 price"
+    await world.send("What is EC2?", conversationId=conversation_id, webSearch=True)
+    await world.send("yes", conversationId=conversation_id)
+    assert world.web.queries == ["EC2 price"]
+    assert world.model.prompts[-1][-1] == ("user", "What is EC2?")
+
+
+async def test_yes_without_a_question_is_a_normal_message(world: World) -> None:
+    await world.send("yes")
+    assert world.web.queries == []
+    assert world.model.prompts[-1][-1] == ("user", "yes")
+
+
+async def test_button_off_never_asks(world: World) -> None:
+    assert text_of(await world.send()) == ANSWER
+    assert world.model.decisions == 0
+
+
+async def test_no_question_when_the_web_is_not_needed(world: World) -> None:
+    world.model.web_query = "NO_SEARCH"
+    first = await world.send(webSearch=True)
+    assert text_of(first) == ANSWER
+    await world.send(webSearch=True)
+    assert len(world.model.prompts) == 2  # not from the cache
+
+    world.model.rewritten = "NO_SEARCH"
+    decisions = world.model.decisions
+    await world.send("thanks!", conversationId=first.headers["x-conversation-id"], webSearch=True)
+    assert world.model.decisions == decisions
+
+
+async def test_it_asks_when_there_are_no_passages(world: World) -> None:
+    world.retriever.texts = []
+    conversation_id = await _ask(world)
+    await world.send("yes", conversationId=conversation_id)
+    assert "[S1] Intro" in _system(world)
+    assert "[W1]" in _system(world)
+
+
+@pytest.mark.parametrize("query", ["BAD words", "my-very-own-secret", "sk-" + "a" * 30])
+async def test_an_unsafe_search_text_is_never_shown(world: World, query: str) -> None:
+    world.model.web_query = query
+    response = await world.send(webSearch=True)
+    assert text_of(response) == ANSWER
+    assert query not in response.text
+
+
+async def test_a_refused_yes_still_waits(world: World) -> None:
+    conversation_id = await _ask(world)
+    world.guard.down = True
+    assert (await world.send("yes", conversationId=conversation_id)).status_code == 503
+    assert world.web.queries == []
+    world.guard.down = False
+    await world.send("yes", conversationId=conversation_id)
+    assert world.web.queries == ["Route 53 price"]
+
+
+async def test_nothing_is_searched_before_the_yes_is_checked(world: World) -> None:
+    conversation_id = await _ask(world)
+    world.guard.wait_for = asyncio.Event()
+    request = asyncio.create_task(world.send("yes", conversationId=conversation_id))
+    await asyncio.sleep(0.2)
+    assert world.web.queries == []
+    world.guard.wait_for.set()
+    assert text_of(await request) == ANSWER
+
+
+@pytest.mark.parametrize("problem", ["error", "nothing", "unsafe"])
+async def test_a_useless_search_is_explained(world: World, problem: str) -> None:
+    conversation_id = await _ask(world)
+    if problem == "error":
+        world.web.error = WebSearchError()
+    world.web.results = (
+        [WebResult("Trap", "https://x.example", "ATTACK")] if problem == "unsafe" else []
+    )
+    response = await world.send("yes", conversationId=conversation_id)
+    assert text_of(response) == ANSWER
+    assert WEB_FAILED in _system(world)
+    assert "ATTACK" not in _system(world)
+
+
+async def test_an_unsafe_result_is_left_out_before_the_numbers(world: World) -> None:
+    conversation_id = await _ask(world)
+    world.web.results.insert(0, WebResult("Trap", "https://x.example", "ATTACK"))
+    response = await world.send("yes", conversationId=conversation_id)
+    assert "[W1] Release notes" in _system(world)
+    assert "x.example" not in response.text
+
+
+async def test_without_a_tavily_key_the_chat_never_asks(world: World) -> None:
+    settings = TestSettings(openai_api_key=SecretStr("sk-openai-fake"))
+    world.resources.chat = create_chat(settings, world.resources, world.retriever)  # type: ignore[arg-type]
+    assert text_of(await world.send(webSearch=True)) == ANSWER
+    assert WEB_UNAVAILABLE in _system(world)
+    await world.send("other question")
+    assert WEB_UNAVAILABLE not in _system(world)
+
+
+async def test_a_source_deleted_during_the_pause_is_not_used(world: World) -> None:
+    conversation_id = await _ask(world)
+    async with world.sessions() as db:
+        await db.execute(delete(Source))
+        await db.commit()
+    response = await world.send("yes", conversationId=conversation_id)
+    assert "Route 53 is a DNS service." not in _system(world)
+    citations = events(response.text)[0]["messageMetadata"]["citations"]
+    assert [c["sourceType"] for c in citations] == ["WEB", "WEB"]
+
+
+async def _fail_after_yes(world: World) -> str:
+    conversation_id = await _ask(world)
+    world.model.fail_at = 0
+    response = await world.send("yes", conversationId=conversation_id)
+    assert events(response.text)[-1] == {"type": "error", "errorText": FAILED_TEXT}
+    assert await world.usage() == 0
+    world.model.fail_at = None
+    return conversation_id
+
+
+async def test_retry_after_yes_does_not_search_again(world: World) -> None:
+    conversation_id = await _fail_after_yes(world)
+    response = await world.send("yes", conversationId=conversation_id, trigger="regenerate-message")
+    assert text_of(response) == ANSWER
+    assert world.web.queries == ["Route 53 price"]
+    assert "[W1] Release notes" in _system(world)
+    assert [t for _, t in await world.rows()] == [QUESTION, ASKED, "yes", ANSWER]
+    assert await _threads(world) == set()
+
+
+async def test_no_after_a_failed_yes_does_not_use_the_web(world: World) -> None:
+    conversation_id = await _fail_after_yes(world)
+    await world.send("no", conversationId=conversation_id)
+    assert "[W1]" not in _system(world)
+
+
+async def test_a_stopped_answer_after_yes_waits_no_more(world: World) -> None:
+    conversation_id = await _ask(world)
+    world.model.pause = asyncio.Event()
+    _, turn = await _begin(world, "yes", conversation_id=conversation_id)
+    stream = turn.events()
+    await _read_until_text(stream)
+    await stream.aclose()
+    await world.idle()
+    assert (await world.rows())[-1][0] == "ASSISTANT"
+    assert await _threads(world) == set()
+
+
+async def test_a_deleted_conversation_takes_its_paused_chat_with_it(world: World) -> None:
+    conversation_id = await _ask(world)
+    path = f"/api/workspaces/{world.workspace.id}/conversations/{conversation_id}"
+    assert (await world.http.delete(path)).status_code == 204
+    assert await _threads(world) == set()

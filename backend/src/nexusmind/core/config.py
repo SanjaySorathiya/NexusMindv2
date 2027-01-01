@@ -98,7 +98,9 @@ class Settings(BaseSettings):
     cloudinary_api_secret: SecretStr = SecretStr("")
     cloudinary_folder: str = "nexusmind/pdfs"
     firecrawl_api_key: SecretStr = SecretStr("")
+    # The chat offers no web search without a key.
     tavily_api_key: SecretStr = SecretStr("")
+    tavily_timeout_seconds: float = 10.0
     # Memory is off without a key.
     mem0_api_key: SecretStr = SecretStr("")
     mem0_timeout_seconds: float = 10.0

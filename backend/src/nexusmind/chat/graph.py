@@ -1,5 +1,8 @@
 """The chat graph: load, then a cached answer, or rewrite, search, overview and generate.
 
+With web search on, `decide_web` runs before `generate`. If the web is needed, `ask_web` pauses
+the graph until the user says yes or no, and after a yes `search_web` runs.
+
 The graph starts while the message is still being checked, so the user waits less. Until the
 message is accepted it only reads: `reuse` and `generate` wait for `TurnContext.accepted`.
 Saving the answer comes after the graph (see `turn.py`), so an answer that was stopped or
@@ -21,19 +24,27 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.runtime import Runtime
+from langgraph.types import interrupt
 from litellm.router import Router
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from nexusmind.cache import Cache, llm_cache_key
+from nexusmind.chat.approval import MAX_TOKENS as DECIDE_TOKENS
+from nexusmind.chat.approval import search_text
 from nexusmind.chat.rewrite import MAX_TOKENS as REWRITE_TOKENS
 from nexusmind.chat.rewrite import search_question
 from nexusmind.db.models import Source, SourceStatus
 from nexusmind.llm import create_chat_model
 from nexusmind.llm.tokens import count_tokens
 from nexusmind.memory import Memory, MemoryStore
-from nexusmind.rag.prompt import RULE_TEXTS, build_system_prompt
+from nexusmind.rag.prompt import (
+    RULE_TEXTS,
+    WEB_FAILED,
+    WEB_UNAVAILABLE,
+    build_system_prompt,
+)
 from nexusmind.rag.retrieve import (
     RetrievedChunk,
     Retriever,
@@ -41,11 +52,13 @@ from nexusmind.rag.retrieve import (
     citations_of,
     source_overview,
 )
-from nexusmind.safety import AnswerBlocked, Guard, guard_answer, keep_safe
+from nexusmind.rag.web_search import WebResult, WebSearch, WebSearchError, web_citations_of
+from nexusmind.safety import AnswerBlocked, Guard, GuardError, guard_answer, keep_safe
+from nexusmind.safety.answer import leaks
 
 logger = logging.getLogger("nexusmind.chat.graph")
 
-RECURSION_LIMIT = 12  # the longest path has 5 steps
+RECURSION_LIMIT = 12  # the longest path has 8 steps
 HISTORY_CHARS = 60_000  # about 15,000 tokens, the newest messages win
 _RULES_VERSION = hashlib.sha256("".join(RULE_TEXTS).encode()).hexdigest()[:12]
 
@@ -70,6 +83,10 @@ class ChatState(BaseModel):
     passages: list[RetrievedChunk] = Field(default_factory=list)
     overview: list[SourceItem] = Field(default_factory=list)
     all_kept: bool = True  # False if the safety check left something out
+    web_search: bool = False  # the button in the client
+    web_query: str | None = None  # what the user is asked to approve
+    web_approved: bool | None = None  # None: not asked, or no reply yet
+    web_results: list[WebResult] = Field(default_factory=list)
 
 
 @dataclass
@@ -118,6 +135,7 @@ class ChatNodes:
         guard: Guard,
         cache: Cache | None,
         memory: MemoryStore | None,
+        web: WebSearch | None,
         secrets: frozenset[str],
     ) -> None:
         self._sessions = sessions
@@ -126,6 +144,7 @@ class ChatNodes:
         self._guard = guard
         self._cache = cache
         self._memory = memory
+        self._web = web
         self._secrets = secrets
 
     async def load(self, state: ChatState) -> dict[str, Any]:
@@ -141,7 +160,8 @@ class ChatNodes:
         result: dict[str, Any] = {
             "has_ready_source": any(row.status == SourceStatus.READY for row in rows)
         }
-        if not state.first_message or self._cache is None:
+        # Web answers get old, so with web search on the cache is not read and not written.
+        if not state.first_message or self._cache is None or state.web_search:
             return result
         found = await self._find_memories(state)
         sources = [[row.id, row.status.value, row.updated_at.isoformat()] for row in rows]
@@ -208,24 +228,95 @@ class ChatNodes:
 
     async def overview(self, state: ChatState) -> dict[str, Any]:
         """No passage fits: give the model the list of sources instead."""
+        safe, all_kept = await self._safe_overview(state)
+        return {
+            "overview": [asdict(s) for s in safe],
+            "all_kept": state.all_kept and all_kept,
+        }
+
+    async def _safe_overview(self, state: ChatState) -> tuple[list[SourceItem], bool]:
         async with self._sessions() as db:
             found = await source_overview(db, state.workspace_id)
         safe = await keep_safe(found, lambda s: f"{s.title}\n{s.preview}", self._guard, self._cache)
-        return {
-            "overview": [asdict(s) for s in safe],
-            "all_kept": state.all_kept and len(safe) == len(found),
-        }
+        return safe, len(safe) == len(found)
+
+    async def decide_web(self, state: ChatState) -> dict[str, Any]:
+        """Find the text for a web search, or nothing when the web is not needed."""
+        only_chatting = state.has_ready_source and state.search_for is None  # such as "thanks!"
+        if self._web is None or only_chatting:
+            return {}
+        texts = [f"{c.source_title}: {c.text}" for c in state.passages] or [
+            f"{s.title}: {s.preview}" for s in state.overview
+        ]
+        model = create_chat_model(self._router, temperature=0, max_tokens=DECIDE_TOKENS)
+        query = await search_text(model, state.history[:-1], state.question, texts)
+        if query is None or not await self._may_be_shown(query):
+            return {}
+        return {"web_query": query}
+
+    async def _may_be_shown(self, query: str) -> bool:
+        """The search text is shown to the user and leaves the app, so check it like an answer."""
+        try:
+            unsafe = leaks(query, self._secrets) or await self._guard.answer_is_unsafe(query)
+        except GuardError:
+            unsafe = True
+        if unsafe:
+            logger.warning("Web search text left out by the safety check")
+        return not unsafe
+
+    async def ask_web(self, state: ChatState) -> dict[str, Any]:
+        """Wait for the user. A resumed node runs again from its start: add nothing here."""
+        return {"web_approved": interrupt({"query": state.web_query})}
+
+    async def search_web(self, state: ChatState) -> dict[str, Any]:
+        """Runs only after a yes. An empty list means that the search gave nothing usable."""
+        assert self._web is not None and state.web_query is not None  # noqa: S101
+        try:
+            found = await self._web.search(state.web_query)
+        except WebSearchError:
+            return {}
+        safe = await keep_safe(
+            found, lambda r: f"{r.title}\n{r.url}\n{r.text}", self._guard, self._cache
+        )
+        return {"web_results": [asdict(r) for r in safe]}
+
+    async def _still_there(self, state: ChatState) -> tuple[list[RetrievedChunk], list[SourceItem]]:
+        """The graph was paused: leave out sources that were deleted in the meantime."""
+        ids = {c.source_id for c in state.passages}
+        async with self._sessions() as db:
+            rows = await db.execute(
+                select(Source.id).where(
+                    Source.id.in_(ids),
+                    Source.workspace_id == state.workspace_id,
+                    Source.status == SourceStatus.READY,
+                )
+            )
+            alive = set(rows.scalars())
+        passages = [c for c in state.passages if c.source_id in alive]
+        return passages, [] if passages else (await self._safe_overview(state))[0]
+
+    def _web_note(self, state: ChatState) -> str | None:
+        if state.web_approved and not state.web_results:
+            return WEB_FAILED
+        return WEB_UNAVAILABLE if state.web_search and self._web is None else None
 
     async def generate(self, state: ChatState, runtime: Runtime[TurnContext]) -> dict[str, Any]:
         meter, send = runtime.context, runtime.stream_writer
-        citations = [c.to_json() for c in citations_of(state.passages)]
+        passages, overview = state.passages, state.overview
+        if state.web_approved is not None:
+            passages, overview = await self._still_there(state)
+        found = [*citations_of(passages), *web_citations_of(state.web_results)]
+        citations = [c.to_json() for c in found]
         await meter.accepted.wait()
         send({"citations": citations})
         system = build_system_prompt(
-            chunks=state.passages,
-            overview=state.overview,
+            chunks=passages,
+            overview=overview,
             memories=state.memories,
             summary=state.summary,
+            web_results=state.web_results,
+            web_note=self._web_note(state),
+            can_remember=self._memory is not None,
         )
         meter.prompt = "\n".join([system, *(text for _, text in state.history)])
         model = create_chat_model(self._router, model=state.model, stream_usage=True)
@@ -263,7 +354,19 @@ def _after_rewrite(state: ChatState) -> str:
 
 
 def _after_search(state: ChatState) -> str:
-    return "generate" if state.passages else "overview"
+    return _after_overview(state) if state.passages else "overview"
+
+
+def _after_overview(state: ChatState) -> str:
+    return "decide_web" if state.web_search else "generate"
+
+
+def _after_decide(state: ChatState) -> str:
+    return "ask_web" if state.web_query else "generate"
+
+
+def _after_ask(state: ChatState) -> str:
+    return "search_web" if state.web_approved else "generate"
 
 
 def build_chat_graph(nodes: ChatNodes, saver: BaseCheckpointSaver[Any] | None) -> ChatGraph:
@@ -274,13 +377,19 @@ def build_chat_graph(nodes: ChatNodes, saver: BaseCheckpointSaver[Any] | None) -
     graph.add_node("rewrite", nodes.rewrite)
     graph.add_node("search", nodes.search)
     graph.add_node("overview", nodes.overview)
+    graph.add_node("decide_web", nodes.decide_web)
+    graph.add_node("ask_web", nodes.ask_web)
+    graph.add_node("search_web", nodes.search_web)
     graph.add_node("generate", nodes.generate, defer=True)  # waits for both branches
     graph.add_edge(START, "load")
     graph.add_conditional_edges("load", _after_load, ["reuse", "memories", "rewrite", "overview"])
     graph.add_conditional_edges("rewrite", _after_rewrite, ["search", "overview"])
-    graph.add_conditional_edges("search", _after_search, ["generate", "overview"])
+    graph.add_conditional_edges("search", _after_search, ["generate", "overview", "decide_web"])
+    graph.add_conditional_edges("overview", _after_overview, ["generate", "decide_web"])
+    graph.add_conditional_edges("decide_web", _after_decide, ["ask_web", "generate"])
+    graph.add_conditional_edges("ask_web", _after_ask, ["search_web", "generate"])
+    graph.add_edge("search_web", "generate")
     graph.add_edge("memories", "generate")
-    graph.add_edge("overview", "generate")
     graph.add_edge("reuse", END)
     graph.add_edge("generate", END)
     return graph.compile(checkpointer=saver)

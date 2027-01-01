@@ -11,13 +11,13 @@ Task checklist for the FastAPI rebuild. Each phase has its tasks, how to check t
 - Pass the exit checkpoint before starting the next phase.
 - No commit or push without approval.
 
-**Current status:** Phases 0 to 4 done (4.6 manual check passed 2026-12-27). Phase 5 in progress: 5.1 done (manual check passed 2026-12-27), 5.2 done (manual check passed 2026-12-28), 5.3 done (manual check passed 2026-12-29), 5.4 done (manual check passed 2026-12-29), 5.5 done (manual check passed 2026-12-29). Next: 5.6.
+**Current status:** Phases 0 to 5 done (5.6 manual check passed 2026-12-31). Next: Phase 6, Studio Artifacts.
 
 **Resume here:**
 
-1. Run `uv run pytest -q` in `backend/`: expect `684 passed`, no warnings.
+1. Run `uv run pytest -q` in `backend/`: expect `754 passed`, no warnings.
 2. The user commits and pushes by hand (check with `git status`).
-3. Paused on 2026-12-29 after 5.5, no code for 5.6 yet. Start 5.6 with a short design, approved by the user before any code. First ask the open question in 5.6. Decisions for Phase 5 are in `ENGINEERING_NOTES.md` section 5.12. Old behaviour is in `OLD_VERSION_NOTES.md` sections 10 and 11.
+3. Paused on 2026-12-31 after Phase 5, no code for Phase 6 yet. Start Phase 6 with a short design, approved by the user before any code. Old behaviour is in `OLD_VERSION_NOTES.md` section 12.
 4. After code changes, rebuild with `docker compose up -d --build --force-recreate api worker` (a plain restart does not reload `.env`).
 
 ---
@@ -450,22 +450,40 @@ Then run the manual check of 5.3.
 
 ### 5.6 Web search (opt-in) and human approval
 
-- [ ] Tavily as a LangChain tool
-- [ ] Only runs when the user turns web search on
-- [ ] Web citations use `[W1]`, `[W2]`
-- [ ] Web results go through `keep_safe` (the source check from 5.4) before the model reads them
-- [ ] Human-in-the-loop: LangGraph `interrupt()` for one action (suggested: confirm before a web search, or before deleting a source from chat)
-  - [ ] The stream reports the pending approval, the user approves or rejects, the graph resumes
-  - [ ] Test: reject path and approve path
-- [ ] Confirm before a source is deleted in the Sources panel (user decision 2026-12-29)
-  - [ ] A pop-up asks "Are you sure you want to delete <source name>?"
-  - [ ] Confirm: the source is deleted as today. Cancel: nothing happens.
-  - [ ] The selected-sources delete already has a pop-up, but it shows only the number of sources, not the names
-- [ ] System prompt: the chat must not say that it cannot save notes, because it does learn facts (user decision 2026-12-29)
+- [x] Tavily search with httpx (changed 2026-12-31: not a LangChain tool, the graph runs it after the approval)
+- [x] Only runs when the user turns web search on
+- [x] Web citations use `[W1]`, `[W2]`
+- [x] Web results go through `keep_safe` (the source check from 5.4) before the model reads them
+- [x] Human-in-the-loop: LangGraph `interrupt()` before a web search (decision 2026-12-31: the button alone is not the permission)
+  - [x] The stream reports the pending approval, the user approves or rejects, the graph resumes
+  - [x] Test: reject path and approve path
+- [x] Confirm before a source is deleted in the Sources panel (user decision 2026-12-29)
+  - [x] A pop-up asks "Are you sure you want to delete <source name>?"
+  - [x] Confirm: the source is deleted as today. Cancel: nothing happens.
+  - [x] The pop-up for selected sources also lists the names
+- [x] System prompt: the chat must not say that it cannot save notes, because it does learn facts (user decision 2026-12-29)
 
-**Open question for the 5.6 design:** the delete pop-up is a client change and does not use LangGraph `interrupt()`. The decision of 2026-12-27 is that a web search is confirmed in the chat with yes or no. Does the web search still need this approval, or does the pop-up replace it (then the web search button alone is the permission)?
+Built and manual check passed 2026-12-31. Files and decisions are in `ENGINEERING_NOTES.md` section 5.12. Tests: `tests/test_chat.py`, `tests/test_approval.py`, `tests/test_web_search.py`, `tests/test_prompt.py`, `tests/test_reaper.py`.
 
-**Exit checkpoint:** [ ] `useChat` in the Next.js client streams answers with citations, and memory, quota, guardrails and approval work.
+**Manual check 5.6** (in the client, with one READY source)
+
+Before: set `TAVILY_API_KEY` in `backend/.env`, then run `docker compose up -d --build --force-recreate api worker` in `backend/`.
+
+| # | Step | Expect |
+| --- | --- | --- |
+| 1 | `uv run pytest -q` in `backend/` | `754 passed` |
+| 2 | Web search OFF, ask "What is the latest version of LangGraph?" | An answer without a question about the web |
+| 3 | New chat, web search ON, same question | `I can search the web for "...". Reply yes or no.` |
+| 4 | Reply "yes" | An answer with `[W1]` markers. The button under it lists web links that open. |
+| 5 | New chat, web search ON, same question, reply "no" | An answer without the web |
+| 6 | New chat, web search ON, same question, then ask something else | It answers the new question. The search is dropped. |
+| 7 | Same question again, reload the page, open the chat from the history, reply "yes" | The search still runs |
+| 8 | Web search ON, ask something that your source answers | A normal answer with `[1]` markers, no question about the web |
+| 9 | Say "Please remember that my exam is on Friday" | It confirms, and does not say that it cannot save notes |
+| 10 | Delete one source | A pop-up with its name. Cancel does nothing, Delete removes it. |
+| 11 | Select two sources, delete them | The pop-up lists both names |
+
+**Exit checkpoint:** [x] `useChat` in the Next.js client streams answers with citations, and memory, quota, guardrails and approval work.
 
 ---
 

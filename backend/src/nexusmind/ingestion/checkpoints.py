@@ -23,6 +23,7 @@ logger = logging.getLogger("nexusmind.ingestion.checkpoints")
 
 SCHEMA = "langgraph"
 THREAD_PREFIX = "ingest:"  # other graphs can share the tables with their own prefix
+CHAT_THREAD_PREFIX = "chat:"  # a chat that waits for a yes or no
 
 
 def thread_id(source_id: str) -> str:

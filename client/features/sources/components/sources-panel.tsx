@@ -85,6 +85,7 @@ export function SourcesPanel({
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set())
   const [detailSourceId, setDetailSourceId] = useState<string | null>(null)
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false)
+  const [pendingDelete, setPendingDelete] = useState<Source | null>(null)
 
   const deleteMutation = useDeleteSource(workspaceId)
   const bulkDeleteMutation = useBulkDeleteSources(workspaceId)
@@ -111,10 +112,12 @@ export function SourcesPanel({
     })
   }
 
-  async function handleDelete(source: Source) {
+  async function handleDeleteConfirm() {
+    if (!pendingDelete) return
     try {
-      await deleteMutation.mutateAsync(source.id)
-      toast.success(`Deleted "${source.title}"`)
+      await deleteMutation.mutateAsync(pendingDelete.id)
+      toast.success(`Deleted "${pendingDelete.title}"`)
+      setPendingDelete(null)
     } catch (err) {
       toast.error(
         err instanceof ApiError ? err.message : "Couldn't delete the source."
@@ -272,7 +275,7 @@ export function SourcesPanel({
                 selected={activeSelectedIds.has(source.id)}
                 onToggleSelect={() => toggleSelect(source.id)}
                 onOpen={() => setDetailSourceId(source.id)}
-                onDelete={() => handleDelete(source)}
+                onDelete={() => setPendingDelete(source)}
                 onRetry={() => handleRetry(source)}
                 isDeleting={
                   deleteMutation.isPending &&
@@ -304,6 +307,37 @@ export function SourcesPanel({
         }}
       />
 
+      <AlertDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDelete(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete source?</AlertDialogTitle>
+            <AlertDialogDescription className="wrap-anywhere">
+              Are you sure you want to delete &quot;{pendingDelete?.title}
+              &quot;? The source and its indexed content will be permanently
+              removed from this workspace.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteMutation.isPending}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => void handleDeleteConfirm()}
+              disabled={deleteMutation.isPending}
+            >
+              {deleteMutation.isPending && <Spinner />}
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <AlertDialog open={bulkConfirmOpen} onOpenChange={setBulkConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -316,6 +350,13 @@ export function SourcesPanel({
               removed from this workspace.
             </AlertDialogDescription>
           </AlertDialogHeader>
+          <ul className="grid max-h-48 list-disc gap-1 overflow-y-auto pl-5 text-sm wrap-anywhere">
+            {(sources ?? [])
+              .filter((source) => activeSelectedIds.has(source.id))
+              .map((source) => (
+                <li key={source.id}>{source.title}</li>
+              ))}
+          </ul>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={bulkDeleteMutation.isPending}>
               Cancel

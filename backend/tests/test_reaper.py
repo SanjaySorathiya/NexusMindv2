@@ -13,6 +13,7 @@ from nexusmind.db.models import (
     ArtifactStatus,
     ArtifactType,
     AuthSession,
+    Conversation,
     LearningArtifact,
     Source,
     SourceStatus,
@@ -125,8 +126,17 @@ async def test_only_useful_checkpoints_are_kept(session_factory: Sessions) -> No
     async with session_factory() as db:
         await db.execute(delete(Source).where(Source.id == ids["deleted"]))
         await db.commit()
-    other = {"configurable": {"thread_id": "chat:1", "checkpoint_ns": ""}}
-    await checkpoints.saver.aput(other, empty_checkpoint(), {}, {})  # type: ignore[arg-type]
+    async with session_factory() as db:
+        for name, hours in (("new", 23), ("old", 25)):
+            db.add(
+                Conversation(
+                    id=name, workspace_id=WORKSPACE, updated_at=NOW - timedelta(hours=hours)
+                )
+            )
+        await db.commit()
+    for thread in ("chat:new", "chat:old", "chat:deleted", "other:1"):
+        config = {"configurable": {"thread_id": thread, "checkpoint_ns": ""}}
+        await checkpoints.saver.aput(config, empty_checkpoint(), {}, {})  # type: ignore[arg-type]
 
     reaper = Reaper(
         session_factory,
@@ -137,5 +147,5 @@ async def test_only_useful_checkpoints_are_kept(session_factory: Sessions) -> No
         checkpoint_ttl=24 * 3600,
     )
     await reaper.sweep()
-    kept = {f"ingest:{ids['running']}", f"ingest:{ids['failed today']}", "chat:1"}
+    kept = {f"ingest:{ids['running']}", f"ingest:{ids['failed today']}", "chat:new", "other:1"}
     assert await checkpoints.thread_ids() == kept
